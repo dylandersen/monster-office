@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fafbf7">
+  <meta name="description" content="Meet 24 animated monster avatars. Preview their states, download a PNG, or use the source in your bot interface.">
+  <title>Monster Office · Animated bot avatars</title>
+  <link rel="icon" href="./favicon.png" type="image/png">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./gallery.js"></script>
+</head>
+<body>
+  <header class="site-header" id="top">
+    <div class="header-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark"><bot-avatar type="moss" size="31" paused aria-hidden="true"></bot-avatar></span>
+        Monster Office
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#collection">Collection</a>
+        <a href="./3d/">3D Studio</a>
+        <a href="#quick-start">Quick start</a>
+      </nav>
+      <a class="button header-download" href="./downloads/monster-office-kit.zip" download>
+        <span data-icon="download"></span> Get the code
+      </a>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="hero-kicker"><span data-icon="sparkles"></span> Open-source avatar kit</p>
+        <h1 id="hero-title">Little monsters.<br> Big bot energy.</h1>
+        <p class="hero-description">Give your bots a little personality with 24 animated monster avatars.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#collection">Explore the collection <span data-icon="down"></span></a>
+          <a class="button hero-3d-link" href="./3d/">Try in 3D <span data-icon="northeast"></span></a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-orbit hero-orbit-outer"></div>
+        <div class="hero-orbit hero-orbit-inner"></div>
+        <div class="hero-cast">
+          <bot-avatar class="cast-nori" type="nori"></bot-avatar>
+          <bot-avatar class="cast-orbit" type="orbit"></bot-avatar>
+          <bot-avatar class="cast-pip" type="pip"></bot-avatar>
+          <bot-avatar class="cast-moss" type="moss"></bot-avatar>
+          <bot-avatar class="cast-mallow" type="mallow"></bot-avatar>
+          <span class="hero-sparkle sparkle-one"></span>
+          <span class="hero-sparkle sparkle-two"></span>
+          <span class="hero-sparkle sparkle-three"></span>
+          <span class="hero-dot dot-one"></span>
+          <span class="hero-dot dot-two"></span>
+          <span class="hero-dot dot-three"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="collection" id="collection" aria-labelledby="collection-title">
+      <div class="collection-heading">
+        <div>
+          <h2 id="collection-title">Meet the monsters</h2>
+          <p>Pick a monster to preview, download, or embed.</p>
+        </div>
+        <div class="control-block">
+          <span class="control-label" id="state-label">Preview state</span>
+          <div class="segments state-controls" id="states" role="group" aria-labelledby="state-label">
+            <button type="button" data-state="default" aria-pressed="true"><span data-icon="face"></span> Idle</button>
+            <button type="button" data-state="thinking" aria-pressed="false"><span data-icon="thought"></span> Thinking</button>
+            <button type="button" data-state="working" aria-pressed="false"><span data-icon="bolt"></span> Working</button>
+            <button type="button" data-state="sleeping" aria-pressed="false"><span data-icon="moon"></span> Sleeping</button>
+          </div>
+        </div>
+      </div>
+      <div class="catalog-controls">
+        <div class="filters" id="filters" role="group" aria-label="Filter by habitat">
+          <button type="button" data-family="All" aria-pressed="true">All <span class="filter-count">24</span></button>
+          <button type="button" data-family="Garden" aria-pressed="false">Garden</button>
+          <button type="button" data-family="Pantry" aria-pressed="false">Pantry</button>
+          <button type="button" data-family="Space" aria-pressed="false">Space</button>
+          <button type="button" data-family="Tidepool" aria-pressed="false">Tidepool</button>
+        </div>
+        <div class="preview-sizes">
+          <span class="control-label" id="size-label">Size</span>
+          <div class="segments size-controls" id="sizes" role="group" aria-labelledby="size-label">
+            <button type="button" data-size="32" aria-label="32 pixels" aria-pressed="false">32</button>
+            <button type="button" data-size="64" aria-label="64 pixels" aria-pressed="false">64</button>
+            <button type="button" data-size="120" aria-label="120 pixels" aria-pressed="true">120</button>
+          </div>
+        </div>
+      </div>
+      <p class="sr-only" id="collection-status" role="status"></p>
+      <div class="monster-grid" id="monster-grid"></div>
+      <noscript><p>Enable JavaScript to see the avatars and try their animation states.</p></noscript>
+    </section>
+
+    <section class="quick-start" id="quick-start" aria-labelledby="start-title">
+      <div class="start-copy">
+        <h2 id="start-title">Bring a monster<br> to work.</h2>
+        <p>Copy the <code>avatar</code> folder into your site. Use the custom element in HTML or the included React component.</p>
+        <a class="button button-cream" href="./downloads/monster-office-kit.zip" download><span data-icon="download"></span> Download source</a>
+      </div>
+      <div class="start-demo">
+        <div class="demo-avatar">
+          <bot-avatar type="moss" state="working" size="64" inline aria-hidden="true"></bot-avatar>
+          <div><strong>Moss</strong><small><span></span> Working</small></div>
+        </div>
+        <div class="code-box">
+          <div class="code-toolbar">
+            <div class="code-switch" role="group" aria-label="Code language">
+              <button type="button" data-language="html" aria-pressed="true">HTML</button>
+              <button type="button" data-language="react" aria-pressed="false">React</button>
+            </div>
+            <button type="button" class="icon-button copy" aria-label="Copy example code" title="Copy code"><span data-icon="copy"></span></button>
+          </div>
+          <pre><code></code></pre>
+          <p class="code-status" role="status"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <a class="brand" href="#top"><span class="brand-mark"><bot-avatar type="moss" size="26" paused aria-hidden="true"></bot-avatar></span> Monster Office</a>
+      <span>24 animated avatars · MIT license</span>
+      <a href="#top">Back to top <span data-icon="up"></span></a>
+    </div>
+  </footer>
+
+  <dialog class="monster-dialog" id="monster-dialog" aria-labelledby="detail-title">
+    <div class="dialog-inner">
+      <div class="detail-art" id="detail-art">
+        <bot-avatar size="224" inline aria-hidden="true"></bot-avatar>
+        <div class="detail-sizes" aria-label="Avatar size comparison">
+          <div><bot-avatar size="24" inline aria-hidden="true" paused></bot-avatar><small>24 px</small></div>
+          <div><bot-avatar size="32" inline aria-hidden="true" paused></bot-avatar><small>32 px</small></div>
+          <div><bot-avatar size="64" inline aria-hidden="true" paused></bot-avatar><small>64 px</small></div>
+        </div>
+      </div>
+      <div class="detail-content">
+        <button type="button" class="icon-button close-dialog" aria-label="Close details" autofocus><span data-icon="close"></span></button>
+        <p class="detail-family"></p>
+        <h2 id="detail-title"></h2>
+        <p class="detail-description"></p>
+        <span class="control-label" id="detail-state-label">Preview state</span>
+        <div class="segments state-controls" id="detail-states" role="group" aria-labelledby="detail-state-label">
+          <button type="button" data-state="default" aria-pressed="true"><span data-icon="face"></span> Idle</button>
+          <button type="button" data-state="thinking" aria-pressed="false"><span data-icon="thought"></span> Thinking</button>
+          <button type="button" data-state="working" aria-pressed="false"><span data-icon="bolt"></span> Working</button>
+          <button type="button" data-state="sleeping" aria-pressed="false"><span data-icon="moon"></span> Sleeping</button>
+        </div>
+        <div class="code-box">
+          <div class="code-toolbar">
+            <div class="code-switch" role="group" aria-label="Code language">
+              <button type="button" data-language="html" aria-pressed="true">HTML</button>
+              <button type="button" data-language="react" aria-pressed="false">React</button>
+            </div>
+            <button type="button" class="icon-button copy" aria-label="Copy avatar code" title="Copy code"><span data-icon="copy"></span></button>
+          </div>
+          <pre><code></code></pre>
+          <p class="code-status" role="status"></p>
+        </div>
+        <div class="detail-actions">
+          <button type="button" class="button button-primary" id="download-png"><span data-icon="download"></span> Download PNG <small>512 px</small></button>
+          <a class="button" id="view-3d" href="./3d/">View in 3D <span data-icon="northeast"></span></a>
+        </div>
+        <p class="sr-only" id="download-status" role="status"></p>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

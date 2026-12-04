@@ -1,0 +1,44 @@
+{
+  "name": "monster-office",
+  "version": "0.1.0",
+  "description": "MonsterOffice \u2014 24 animated 3D monster avatars for React agents and chat.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "dist"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "keywords": [
+    "react",
+    "avatar",
+    "3d",
+    "bot",
+    "chat"
+  ],
+  "author": "Dylan Andersen (https://github.com/dylandersen)",
+  "homepage": "https://github.com/dylandersen/monster-office#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dylandersen/monster-office.git",
+    "directory": "packages/monster-office"
+  },
+  "bugs": {
+    "url": "https://github.com/dylandersen/monster-office/issues"
+  }
+}

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fafbf7">
+  <meta name="description" content="Spin, bounce, and download all 24 Monster Office characters as animated 3D models.">
+  <!-- chat-transport -->
+  <title>3D Studio · Monster Office</title>
+  <link rel="icon" href="../favicon.png" type="image/png">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="./studio.css">
+  <script type="module" src="./studio.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../">
+        <span class="brand-mark"><bot-avatar type="moss" size="31" paused aria-hidden="true"></bot-avatar></span>
+        Monster Office
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="../#collection">Collection</a>
+        <a href="./" aria-current="page">3D Studio</a>
+        <a href="#chat-demo">Chat demo</a>
+      </nav>
+      <a class="button header-download" href="./monster-office.blend" download><span data-icon="download"></span> Blender file</a>
+    </div>
+  </header>
+
+  <main class="page studio-page">
+    <header class="studio-heading">
+      <h1>Monster Office in 3D</h1>
+      <p>Give any monster a full turn, or see how it looks while thinking and working.</p>
+      <a class="studio-chat-link" href="#chat-demo">Try a monster in chat <span data-icon="down"></span></a>
+    </header>
+
+    <section class="turntable" id="turntable" aria-labelledby="character-title">
+      <div class="studio-plate" id="studio-plate">
+        <monster-avatar-3d id="portrait" type="moss" framing="portrait" interactive tabindex="0" aria-describedby="gesture-hint"></monster-avatar-3d>
+        <p class="gesture-hint" id="gesture-hint"><span data-icon="orbit"></span> Drag or use arrow keys to turn</p>
+      </div>
+
+      <div class="studio-sidebar">
+        <p id="character-family" class="character-family">Garden</p>
+        <h2 id="character-title">Moss</h2>
+        <p id="character-description" class="character-description">Keeper of the tiny things that grow between the cracks.</p>
+
+        <div class="studio-controls">
+          <h3>Preview</h3>
+          <div class="segments state-controls" id="avatar-modes" role="group" aria-label="Avatar state">
+            <button type="button" data-mode="turntable" aria-pressed="true">Turntable</button>
+            <button type="button" data-mode="idle" aria-pressed="false">Idle</button>
+            <button type="button" data-mode="thinking" aria-pressed="false">Thinking</button>
+            <button type="button" data-mode="working" aria-pressed="false">Working</button>
+          </div>
+          <div class="turntable-controls" id="turntable-controls">
+            <div class="segments state-controls" role="group" aria-label="Turntable motion">
+              <button type="button" id="toggle-spin" aria-pressed="false"><span data-icon="orbit"></span> Spin</button>
+              <button type="button" id="toggle-bounce" aria-pressed="false"><span data-icon="bounce"></span> Bounce</button>
+            </div>
+            <button class="reset-view" type="button" id="reset-view"><span data-icon="reset"></span> Reset angle</button>
+          </div>
+          <div class="chat-avatar-preview" id="chat-avatar-preview" hidden>
+            <monster-avatar-3d size="44" inline aria-hidden="true"></monster-avatar-3d>
+            <span role="status" id="chat-avatar-label"></span>
+          </div>
+          <p id="preview-status" class="preview-status" role="status"></p>
+        </div>
+
+        <a class="button button-primary" id="model-download" href="./models/moss.glb" download><span data-icon="download"></span><span id="model-download-label">Download Moss GLB</span></a>
+        <p class="model-note">Four-second turntable loop sampled at 60 fps.</p>
+      </div>
+    </section>
+
+    <section class="studio-chat" id="chat-demo" aria-labelledby="chat-title">
+      <div class="chat-intro">
+        <h2 id="chat-title">Chat with a monster</h2>
+        <p>Send a message and watch the little 3D avatar think, work on a reply, and settle back to idle.</p>
+        <label for="chat-character">Character</label>
+        <select id="chat-character"></select>
+        <div class="chat-starters" aria-label="Suggested messages">
+          <button type="button" data-prompt="Write a friendly one-line welcome for my support bot.">Draft a welcome</button>
+          <button type="button" data-prompt="Suggest two monsters for a product team and explain why.">Pick two teammates</button>
+          <button type="button" data-prompt="How should I show thinking and working in a chat app?">Show chat states</button>
+        </div>
+      </div>
+
+      <div class="chat-panel">
+        <header class="chat-header">
+          <div class="chat-identity">
+            <monster-avatar-3d class="chat-portrait" id="chat-demo-avatar" type="moss" state="idle" size="44" inline aria-hidden="true"></monster-avatar-3d>
+            <div>
+              <strong id="chat-name">Moss</strong>
+              <span class="chat-activity" id="chat-activity" data-phase="idle">Idle</span>
+            </div>
+          </div>
+          <span class="chat-engine" id="chat-engine">Studio guide</span>
+          <button class="button chat-reset" id="chat-reset" type="button">New chat</button>
+        </header>
+        <ol class="chat-messages" id="chat-messages" aria-label="Conversation" tabindex="0">
+          <li class="chat-progress" id="chat-progress" hidden>
+            <monster-avatar-3d id="chat-progress-avatar" type="moss" size="36" state="thinking" inline aria-hidden="true"></monster-avatar-3d>
+            <span class="chat-progress-label" id="chat-progress-label"></span>
+          </li>
+        </ol>
+        <span class="sr-only" id="chat-announcement" aria-live="polite"></span>
+        <form class="chat-composer" id="chat-composer">
+          <label class="sr-only" for="chat-input">Your message</label>
+          <textarea id="chat-input" rows="1" maxlength="500" placeholder="Message Moss…"></textarea>
+          <button class="button button-primary chat-send" id="chat-send" type="submit">Send <span data-icon="send"></span></button>
+          <button class="button chat-stop" id="chat-stop" type="button" hidden>Stop <span data-icon="stop"></span></button>
+        </form>
+      </div>
+    </section>
+
+    <section class="studio-shelf" id="roster" aria-labelledby="roster-title">
+      <div class="shelf-heading">
+        <h2 id="roster-title">Choose a monster</h2>
+        <div class="filters" id="shelf-filter" role="group" aria-label="Filter by habitat">
+          <button type="button" data-family="All" aria-pressed="true">All <span class="filter-count">24</span></button>
+          <button type="button" data-family="Garden" aria-pressed="false">Garden</button>
+          <button type="button" data-family="Pantry" aria-pressed="false">Pantry</button>
+          <button type="button" data-family="Space" aria-pressed="false">Space</button>
+          <button type="button" data-family="Tidepool" aria-pressed="false">Tidepool</button>
+        </div>
+      </div>
+      <div id="shelf" class="shelf" role="group" aria-label="Characters"></div>
+      <p class="sr-only" id="shelf-status" role="status"></p>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner">
+      <a class="brand" href="../"><span class="brand-mark"><bot-avatar type="moss" size="26" paused aria-hidden="true"></bot-avatar></span> Monster Office</a>
+      <span>24 animated 3D models · MIT license</span>
+      <a href="../downloads/monster-office-0.1.0.tgz" download>React package <span data-icon="download"></span></a>
+      <a href="./monster-office-3d-kit.zip" download>3D source ZIP <span data-icon="download"></span></a>
+    </div>
+  </footer>
+</body>
+</html>
