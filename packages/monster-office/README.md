@@ -2,7 +2,7 @@
 
 Drop a friendly, transparent 3D monster into a React chat. All 24 characters share the same component and animation states. The default avatar is Moss at 64 px.
 
-[Meet the cast and customize the models](https://github.com/dylandersen/monster-office#readme).
+[Open the 3D Studio](https://dylandersen.github.io/monster-office/3d/) · [Try the chat demo](https://dylandersen.github.io/monster-office/3d/#chat-demo) · [Meet the cast and customize the models](https://github.com/dylandersen/monster-office#readme).
 
 ## Installation
 

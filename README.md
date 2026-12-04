@@ -6,7 +6,9 @@ Give your chat agent a face that can tell you what it’s doing. Ripple glances 
 
 MonsterOffice includes **24 original characters**, a React component, transparent 2D portraits, and editable Blender models. Created by [Dylan Andersen](https://github.com/dylandersen) and released under the [MIT License](LICENSE).
 
-[Install](#install) · [Chat states](#show-what-your-agent-is-doing) · [Character IDs](#character-ids) · [Try the studio](#try-the-studio) · [Customize a monster](#customize-a-monster)
+**[Open the 3D Studio](https://dylandersen.github.io/monster-office/3d/) · [Try the chat demo](https://dylandersen.github.io/monster-office/3d/#chat-demo)**
+
+[Install](#install) · [Chat states](#show-what-your-agent-is-doing) · [Character IDs](#character-ids) · [Customize a monster](#customize-a-monster)
 
 ## Install
 
@@ -78,7 +80,9 @@ You can also pass a ref, `className`, `style`, or an accessible name such as `ar
 
 ## Try the studio
 
-Clone the project and start the local demo with Python 3.
+Pick a character and drag to rotate it in the [live 3D Studio](https://dylandersen.github.io/monster-office/3d/). In the [chat demo](https://dylandersen.github.io/monster-office/3d/#chat-demo), send a message to see the avatar shift from thinking to working and back to idle. The hosted demo uses the built-in Studio guide.
+
+To run the same demo locally, clone the project and start it with Python 3.
 
 ```sh
 git clone https://github.com/dylandersen/monster-office.git
