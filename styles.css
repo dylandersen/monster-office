@@ -1,4 +1,11 @@
 @font-face {
+  font-family: 'Young Serif';
+  src: url('./fonts/young-serif.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
   font-family: Bricolage;
   src: url('./fonts/bricolage-grotesque.woff2') format('woff2');
   font-weight: 200 800;
@@ -22,6 +29,7 @@
   --mint: #e3efde;
   --green: #214c39;
   --focus: #3e784d;
+  --heading: 'Young Serif', Georgia, serif;
   --display: Bricolage, 'DM Sans', sans-serif;
   font-family: 'DM Sans', system-ui, sans-serif;
   font-synthesis: none;
@@ -45,7 +53,7 @@ button[hidden] { display: none; }
 [data-icon], .icon-button svg { display: inline-flex; }
 svg { width: 1.15em; height: 1.15em; flex: none; }
 h1, h2, p { margin: 0; }
-h1, h2 { font-family: var(--display); font-weight: 800; }
+h1, h2 { font-family: var(--heading); font-weight: 400; }
 section[id] { scroll-margin-top: 30px; }
 
 .sr-only {
@@ -78,7 +86,7 @@ section[id] { scroll-margin-top: 30px; }
   display: inline-flex;
   gap: 9px;
   align-items: center;
-  font: 800 23px/.95 var(--display);
+  font: 400 22px/1.1 var(--heading);
   letter-spacing: -.035em;
 }
 .brand-mark {
@@ -151,11 +159,9 @@ nav a:hover, .footer a:hover { color: #2f7953; }
 }
 .hero-kicker svg { width: 15px; height: 15px; }
 .hero h1 {
-  font-size: clamp(46px, 5.7vw, 91px);
-  line-height: .96;
-  font-variation-settings: 'opsz' 74;
-  letter-spacing: -.045em;
-  text-wrap: nowrap;
+  font-size: clamp(42px, 4.8vw, 76px);
+  line-height: 1.045;
+  letter-spacing: -.035em;
 }
 .hero-description {
   max-width: 415px;
@@ -236,7 +242,7 @@ nav a:hover, .footer a:hover { color: #2f7953; }
   align-items: end;
   gap: 20px;
 }
-h2 { font-size: clamp(31px, 3.65vw, 53px); letter-spacing: -.045em; line-height: 1; }
+h2 { font-size: clamp(31px, 3.65vw, 53px); letter-spacing: -.03em; line-height: 1.08; }
 .collection-heading p { margin-top: 8px; color: var(--muted); line-height: 1.4; }
 .control-block {
   display: grid;
@@ -517,7 +523,7 @@ pre code { font: inherit; }
   .page { padding-top: 13px; padding-bottom: 38px; }
   .hero { grid-template-columns: 1fr; border-radius: 17px; }
   .hero-copy { padding: 25px 19px 0; }
-  .hero h1 { font-size: clamp(35px, 10.3vw, 56px); }
+  .hero h1 { font-size: clamp(31px, 8.9vw, 49px); }
   .hero-kicker { margin-bottom: 11px; font-size: 12px; }
   .hero-description { margin: 11px 0 13px; max-width: 28ch; font-size: 14px; }
   .hero .button { min-height: 41px; font-size: 13px; }

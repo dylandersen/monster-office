@@ -2,10 +2,8 @@
 .studio-heading { margin-bottom: 24px; }
 .studio-heading h1 {
   font-size: clamp(40px, 6.7vw, 79px);
-  font-weight: 800;
-  font-variation-settings: 'opsz' 74;
-  letter-spacing: -.04em;
-  line-height: .98;
+  letter-spacing: -.035em;
+  line-height: 1.06;
   text-wrap: balance;
 }
 .studio-heading p { margin-top: 10px; color: var(--muted); font-size: 17px; }

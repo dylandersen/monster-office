@@ -141,4 +141,4 @@ const portrait = await avatarPNG('orbit', { state: 'thinking', size: 512, inline
 
 MonsterOffice code and character artwork are released under the MIT License by **Dylan Andersen**. You can use, modify and redistribute them, including in commercial projects, with the copyright and license notice included. [MIT License](LICENSE)
 
-The eye style was inspired by Jakub Antalik’s [bot-avatars](https://github.com/Jakubantalik/Libraries.dev/tree/main/packages/bot-avatars). The 3D renderer bundles Three.js under its [MIT license](3d/vendor/THREE-LICENSE.txt). The gallery typefaces are distributed under the SIL Open Font License. [Bricolage Grotesque](fonts/bricolage-grotesque-OFL.txt) · [DM Sans](fonts/dm-sans-OFL.txt)
+The eye style was inspired by Jakub Antalik’s [bot-avatars](https://github.com/Jakubantalik/Libraries.dev/tree/main/packages/bot-avatars). The 3D renderer bundles Three.js under its [MIT license](3d/vendor/THREE-LICENSE.txt). The gallery typefaces are distributed under the SIL Open Font License. [Young Serif](fonts/young-serif-OFL.txt) · [Bricolage Grotesque](fonts/bricolage-grotesque-OFL.txt) · [DM Sans](fonts/dm-sans-OFL.txt)
