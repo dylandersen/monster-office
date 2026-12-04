@@ -7,7 +7,7 @@ Drop a friendly, transparent 3D monster into a React chat. All 24 characters sha
 ## Installation
 
 ```sh
-npm install https://github.com/dylandersen/monster-office/releases/download/v0.1.0/monster-office-0.1.0.tgz
+npm install monster-office
 ```
 
 ## Usage

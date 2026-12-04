@@ -10,10 +10,10 @@ MonsterOffice includes **24 original characters**, a React component, transparen
 
 ## Install
 
-From a React 18 or 19 app, install the package directly from the versioned GitHub Release.
+Install [monster-office](https://www.npmjs.com/package/monster-office) in a React 18 or 19 app.
 
 ```sh
-npm install https://github.com/dylandersen/monster-office/releases/download/v0.1.0/monster-office-0.1.0.tgz
+npm install monster-office
 ```
 
 ```jsx
