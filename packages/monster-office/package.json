@@ -1,7 +1,7 @@
 {
   "name": "monster-office",
-  "version": "0.1.0",
-  "description": "MonsterOffice \u2014 24 animated 3D monster avatars for React agents and chat.",
+  "version": "0.3.0",
+  "description": "MonsterOffice \u2014 30 animated 3D monster avatars for React agents and chat.",
   "license": "MIT",
   "type": "module",
   "main": "./index.js",

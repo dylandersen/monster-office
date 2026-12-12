@@ -33,6 +33,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('monster-avatar
     #canvas;
     #fallback;
     #ready = false;
+    #useSoftware = false;
     #drag;
     #loaded;
     #loading;
@@ -53,7 +54,9 @@ if (typeof customElements !== 'undefined' && !customElements.get('monster-avatar
       root.append(style, this.#fallback, this.#canvas);
       this.addEventListener('pointerdown', this.#onDown);
       this.addEventListener('pointermove', this.#onMove);
-      this.addEventListener('lostpointercapture', () => { this.#drag = undefined; });
+      for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        this.addEventListener(event, e => { if (e.pointerId === this.#drag?.id) this.#drag = undefined; });
+      }
       this.addEventListener('keydown', this.#onKey);
     }
 
@@ -66,8 +69,12 @@ if (typeof customElements !== 'undefined' && !customElements.get('monster-avatar
         this.#syncMotion();
       });
       this.#viewport.observe(this);
+      // Interactive previews must be ready for the first pointer event, even
+      // in an embedded frame that delays intersection notifications.
+      if (this.hasAttribute('interactive')) this.#visible = true;
       this.#resize = new ResizeObserver(([entry]) => {
         this.#stage?.resize(entry.contentRect.width, entry.contentRect.height);
+        if (this.#visible && entry.contentRect.width) this.#load();
       });
       this.#resize.observe(this);
       this.#syncAttributes();
@@ -78,6 +85,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('monster-avatar
       this.#resize.disconnect();
       this.#preference.removeEventListener('change', this.#motionChange);
       elements.delete(this);
+      this.#drag = undefined;
       this.#stage?.dispose();
       this.#stage = undefined;
       this.#loading = this.#loaded = undefined;
@@ -94,7 +102,24 @@ if (typeof customElements !== 'undefined' && !customElements.get('monster-avatar
       canvas.hidden = true;
       canvas.setAttribute('part', 'canvas');
       canvas.setAttribute('aria-hidden', 'true');
+      canvas.addEventListener('webglcontextlost', () => {
+        if (this.isConnected && canvas === this.#canvas && this.hasAttribute('interactive')) {
+          this.#useSoftware = true;
+          this.#replaceCanvas();
+          this.#loading = this.#loaded = undefined;
+          this.#load();
+        }
+      });
       return canvas;
+    }
+
+    #replaceCanvas() {
+      const old = this.#canvas;
+      this.#canvas = this.#newCanvas();
+      old.replaceWith(this.#canvas);
+      this.#stage?.dispose();
+      this.#stage = undefined;
+      this.#drag = undefined;
     }
 
     attributeChangedCallback(name) {
@@ -116,9 +141,11 @@ if (typeof customElements !== 'undefined' && !customElements.get('monster-avatar
 
     async #load() {
       const { id } = getMonster(this.getAttribute('type'));
-      if (id === this.#loaded || id === this.#loading) return;
+      const small = Math.max(this.clientWidth, this.clientHeight) <= 96;
+      const key = small ? 'small/' + id : id;
+      if (key === this.#loaded || key === this.#loading) return;
       const request = ++this.#request;
-      this.#loading = id;
+      this.#loading = key;
       this.#loaded = undefined;
       this.#ready = false;
       this.#canvas.hidden = true;
@@ -130,27 +157,47 @@ if (typeof customElements !== 'undefined' && !customElements.get('monster-avatar
         if (!this.#stage) {
           const { MonsterStage } = await import('./stage.js');
           if (request !== this.#request) return;
-          this.#stage = new MonsterStage(this.#canvas);
+          if (!this.#useSoftware) {
+            try {
+              this.#stage = new MonsterStage(this.#canvas);
+            } catch (error) {
+              if (!this.hasAttribute('interactive')) throw error;
+              this.#useSoftware = true;
+              this.#replaceCanvas();
+            }
+          }
+          if (this.#useSoftware) {
+            const { SoftwareRenderer } = await import('./software.js');
+            if (request !== this.#request) return;
+            this.#stage = new MonsterStage(this.#canvas, new SoftwareRenderer(this.#canvas));
+          }
           this.#syncMotion();
         }
-        const ready = await this.#stage.load(id);
+        const ready = await this.#stage.load(id, small);
         if (!ready || request !== this.#request) return;
         this.#canvas.hidden = false;
         this.#fallback.hidden = true;
         this.#stage.resize(this.clientWidth, this.clientHeight);
         this.#ready = true;
-        this.#loaded = id;
+        this.#loaded = key;
         this.#syncMotion();
         this.#status('ready', id);
-      } catch {
-        if (request === this.#request) this.#status('fallback', id);
+      } catch (error) {
+        if (request !== this.#request) return;
+        this.#canvas.hidden = true;
+        this.#fallback.hidden = false;
+        this.#ready = false;
+        this.#loaded = undefined;
+        elements.delete(this);
+        if (this.hasAttribute('interactive')) console.warn('Could not open the 3D model.', error);
+        this.#status('fallback', id);
       } finally {
         if (request === this.#request) this.#loading = undefined;
       }
     }
 
     #status(state, id) {
-      this.dispatchEvent(new CustomEvent('monster-preview', { detail: { state, id } }));
+      this.dispatchEvent(new CustomEvent('monster-preview', { detail: { state, id, software: this.#useSoftware } }));
     }
 
     #syncMotion() {
@@ -165,7 +212,8 @@ if (typeof customElements !== 'undefined' && !customElements.get('monster-avatar
       // Studio controls explicitly enable motion. An embedded turntable follows the OS.
       const animated = !this.#preference.matches || (!turntable && (spin || bounce));
       const blink = state === null && animated;
-      this.#fallback.setAttribute('state', state === 'thinking' || state === 'working' ? state : 'default');
+      const fallback = { thinking:'thinking', reading:'thinking', listening:'thinking', working:'working', celebrating:'working' };
+      this.#fallback.setAttribute('state', fallback[state] ?? 'default');
       this.#fallback.toggleAttribute('paused', paused || state === null);
       this.#fallback.toggleAttribute('inline', inline || portrait);
 
@@ -186,23 +234,40 @@ if (typeof customElements !== 'undefined' && !customElements.get('monster-avatar
     }
 
     #onDown = (event) => {
-      if (!this.#ready || !this.hasAttribute('interactive') || event.button !== 0) return;
-      this.#drag = { id: event.pointerId, x: event.clientX };
+      if (!this.#ready || !this.hasAttribute('interactive') || event.button !== 0 || event.isPrimary === false) return;
+      this.#drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moving: false };
       this.setPointerCapture(event.pointerId);
     };
 
     #onMove = (event) => {
       if (this.#drag?.id !== event.pointerId) return;
-      this.#stage.turnBy((event.clientX - this.#drag.x) * 0.018);
+      if (!this.#ready || this.#drag?.id !== event.pointerId) return;
+      const dx = event.clientX - this.#drag.x;
+      const dy = event.clientY - this.#drag.y;
+      if (!dx && !dy) return;
+      if (!this.#drag.moving) {
+        this.#drag.moving = true;
+        this.dispatchEvent(new Event('monster-turn'));
+      }
+      const rate = Math.PI * 2 / Math.max(220, this.clientWidth);
+      this.#stage.turnBy(dx * rate, dy * rate * 0.55);
       this.#drag.x = event.clientX;
+      this.#drag.y = event.clientY;
     };
 
     #onKey = (event) => {
       if (!this.#ready || !this.hasAttribute('interactive') || event.target !== this) return;
-      const turn = { ArrowLeft: -0.26, ArrowRight: 0.26 }[event.key];
-      if (!turn) return;
+      if (event.key === 'Home') {
+        event.preventDefault();
+        this.resetView();
+        return;
+      }
+      const yaw = { ArrowLeft: -0.26, ArrowRight: 0.26 }[event.key] || 0;
+      const tilt = { ArrowUp: -0.14, ArrowDown: 0.14 }[event.key] || 0;
+      if (!yaw && !tilt) return;
       event.preventDefault();
-      this.#stage.turnBy(turn);
+      this.dispatchEvent(new Event('monster-turn'));
+      this.#stage.turnBy(yaw, tilt);
     };
 
     resetView() {

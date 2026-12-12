@@ -1,28 +1,9 @@
 import {
-  ACESFilmicToneMapping, Box3, CanvasTexture,
-  DirectionalLight, GLTFLoader, Group, HemisphereLight, Mesh, MeshBasicMaterial,
+  Box3, CanvasTexture, Group, Mesh, MeshBasicMaterial,
   OrthographicCamera, PlaneGeometry, Scene, WebGLRenderer,
 } from './vendor/stage-runtime.js';
-import { AvatarMotion, transitionSeconds } from './motion.js';
-import { loadModel } from './model-source.js';
-
-const loader = new GLTFLoader();
-
-function destroyModel(root) {
-  const materials = new Set();
-  root.traverse((object) => {
-    if (!object.isMesh) return;
-    object.geometry.dispose();
-    for (const material of [object.material].flat()) materials.add(material);
-  });
-  for (const material of materials) material.dispose();
-}
-
-function light(scene, color, intensity, position) {
-  const source = new DirectionalLight(color, intensity);
-  source.position.set(...position);
-  scene.add(source);
-}
+import { transitionSeconds } from './motion.js';
+import { createActor } from './clay.js';
 
 function contactShadow() {
   const stamp = document.createElement('canvas');
@@ -47,22 +28,25 @@ function contactShadow() {
 function orbitBounds(model) {
   const bounds = new Box3().setFromObject(model, true);
   const point = model.position.clone();
-  let radius = 0;
+  const centerY = (bounds.min.y + bounds.max.y) * 0.5;
+  let radius = 0, sphere = 0;
   model.traverse((mesh) => {
     if (!mesh.isMesh) return;
     const positions = mesh.geometry.getAttribute('position');
     for (let i = 0; i < positions.count; i++) {
       point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
-      radius = Math.max(radius, Math.hypot(point.x, point.z));
+      const radial = point.x ** 2 + point.z ** 2;
+      radius = Math.max(radius, radial);
+      sphere = Math.max(sphere, radial + (point.y - centerY) ** 2);
     }
   });
   // Allow independent yaw, lateral travel and the full height of the baked jump.
-  const reach = radius * 1.08 + 0.11 + bounds.max.y * 0.06;
+  const reach = Math.sqrt(radius) * 1.08 + 0.11 + bounds.max.y * 0.06;
   bounds.min.x = -reach;
   bounds.max.x = reach;
   bounds.min.y -= 0.07;
   bounds.max.y = bounds.max.y * 1.05 + 0.50;
-  return bounds;
+  return { box: bounds, centerY, sphere: Math.sqrt(sphere) };
 }
 
 /** One transparent WebGL canvas with a fitted camera and a Blender-authored model. */
@@ -71,13 +55,10 @@ export class MonsterStage {
   #scene = new Scene();
   #camera = new OrthographicCamera(-1.31, 1.31, 1.31, -1.31, 0.1, 25);
   #turntable = new Group();
+  #tilt = 0;
   #shadow = contactShadow();
-  #model;
-  #motion;
-  #hopper;
+  #actor;
   #framing = 'stage';
-  #inlineBounds;
-  #orbitBounds;
   #turntableFit = true;
   #portraitZoom = 0;
   #zoomTime;
@@ -86,49 +67,40 @@ export class MonsterStage {
   #width = 0;
   #height = 0;
 
-  constructor(canvas) {
-    this.#renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
-    this.#renderer.toneMapping = ACESFilmicToneMapping;
-    this.#renderer.toneMappingExposure = 1.17;
-    this.#renderer.setClearColor(0, 0);
-    this.#scene.add(this.#shadow, this.#turntable, new HemisphereLight(0xfff8eb, 0xc2cbdc, 1.66));
-    light(this.#scene, 0xfff4e6, 2.1, [-2.6, 4.9, 3.4]);
-    light(this.#scene, 0xd5e9ff, 0.6, [3.2, 2.2, 1.8]);
-    light(this.#scene, 0xefffe9, 1.23, [1.6, 3.0, -3.1]);
+  constructor(canvas, renderer) {
+    this.#renderer = renderer ?? new WebGLRenderer({ canvas, alpha: true, antialias: true });
+    this.#renderer.setClearColor?.(0, 0);
+    this.#scene.add(this.#shadow, this.#turntable);
     this.#shadow.visible = false;
   }
 
-  async load(id) {
-    const sequence = ++this.#request;
-    const asset = await loadModel(loader, id);
+  get software() { return Boolean(this.#renderer.isSoftwareRenderer); }
 
+  async load(id, small = false) {
+    const sequence = ++this.#request;
+    const actor = await createActor(id, small || this.software);
     if (sequence !== this.#request || this.#disposed) {
-      destroyModel(asset.scene);
+      actor.dispose();
       return false;
     }
-
-    this.#removeModel();
-    this.#model = asset.scene;
+    this.#actor?.dispose();
+    this.#actor = actor;
     this.#turntable.rotation.y = 0;
-    this.#turntable.add(this.#model);
+    this.#tilt = 0;
+    if (this.#framing === 'portrait') actor.bounds.orbit ??= orbitBounds(actor.model);
+    this.#turntable.add(actor.model);
     this.#shadow.visible = this.#framing === 'stage';
-    this.#motion = new AvatarMotion(this.#model, asset.animations);
-    this.#model.traverse((object) => {
-      if (object.userData.motion === 'bounce') this.#hopper = object;
-    });
-    if (this.#framing === 'portrait') this.#orbitBounds = orbitBounds(this.#model);
-
     this.#fitCamera();
     this.paint();
     return true;
   }
 
   setMotion(mode) {
-    this.#motion?.configure(mode);
+    this.#actor?.motion.configure(mode);
     const turntableFit = !mode.state;
     if (this.#turntableFit !== turntableFit) {
       this.#turntableFit = turntableFit;
-      const settle = this.#model && this.#framing === 'portrait' && !turntableFit && mode.animated;
+      const settle = this.#actor && this.#framing === 'portrait' && !turntableFit && mode.animated;
       this.#zoomTime = settle ? -transitionSeconds : undefined;
       this.#portraitZoom = settle || turntableFit ? 0 : 1;
       if (this.#framing === 'portrait') this.#fitCamera();
@@ -139,18 +111,22 @@ export class MonsterStage {
   setFraming(framing) {
     if (this.#framing === framing) return;
     this.#framing = framing;
-    this.#shadow.visible = Boolean(this.#model) && framing === 'stage';
+    this.#shadow.visible = Boolean(this.#actor) && framing === 'stage';
     this.#fitCamera();
   }
 
-  turnBy(radians) {
-    this.#turntable.rotation.y += radians;
+  turnBy(radians, tilt = 0) {
+    this.#turntable.rotation.y = (this.#turntable.rotation.y + radians) % (2 * Math.PI);
+    this.#tilt = Math.max(-0.68, Math.min(0.68, this.#tilt + tilt));
+    this.#fitCamera();
     this.paint();
   }
 
   resetView() {
     this.#turntable.rotation.y = 0;
-    this.#motion?.reset();
+    this.#tilt = 0;
+    this.#actor?.motion.reset();
+    this.#fitCamera();
     this.paint();
   }
 
@@ -169,25 +145,33 @@ export class MonsterStage {
   #fitCamera() {
     const aspect = this.#width && this.#height ? this.#width / this.#height : 1;
     let half = 1.31;
-    if (this.#framing !== 'stage' && this.#model) {
+    if (this.#framing !== 'stage' && this.#actor) {
+      const { model, bounds } = this.#actor;
       const zoom = this.#framing === 'inline' ? 1 : this.#portraitZoom;
-      if (zoom < 1) {
-        this.#orbitBounds ??= orbitBounds(this.#model);
+      const orbit = Math.min(1, (Math.abs(this.#turntable.rotation.y) + Math.abs(this.#tilt)) * 3);
+      if (zoom < 1 || orbit) {
+        bounds.orbit ??= orbitBounds(model);
       }
-      if (zoom > 0 && !this.#inlineBounds) {
-        this.#inlineBounds = new Box3();
-        this.#motion.measureInline(() => this.#inlineBounds.expandByObject(this.#model, true));
+      if (zoom > 0 && !bounds.inline) {
+        bounds.inline = new Box3();
+        this.#actor.motion.measureInline(() => bounds.inline.expandByObject(model, true));
       }
-      const from = zoom < 1 ? this.#orbitBounds : this.#inlineBounds;
-      const to = zoom > 0 ? this.#inlineBounds : from;
+      const from = zoom < 1 ? bounds.orbit.box : bounds.inline;
+      const to = zoom > 0 ? bounds.inline : from;
       const left = from.min.x + (to.min.x - from.min.x) * zoom;
       const right = from.max.x + (to.max.x - from.max.x) * zoom;
       const bottom = from.min.y + (to.min.y - from.min.y) * zoom;
       const top = from.max.y + (to.max.y - from.max.y) * zoom;
-      const x = (right + left) / 2;
+      const x = (right + left) * 0.5 * (1 - orbit);
       const y = (top + bottom) / 2;
       half = Math.max((right - left) / aspect, top - bottom) * 0.53;
-      this.#camera.position.set(x, y, 6);
+      // Tilt about the center of the portrait, not the creature's feet.
+      if (orbit) {
+        const { sphere, centerY } = bounds.orbit;
+        const safe = (sphere * 1.1 + Math.abs(centerY - y) + 0.04) / Math.min(1, aspect);
+        half += Math.max(0, safe - half) * orbit;
+      }
+      this.#camera.position.set(x, y + 6 * Math.sin(this.#tilt), 6 * Math.cos(this.#tilt));
       this.#camera.lookAt(x, y, 0);
     } else {
       this.#camera.position.set(0, 2.12, 6);
@@ -201,8 +185,8 @@ export class MonsterStage {
   }
 
   paint(dt = 0) {
-    if (this.#disposed || !this.#width || !this.#height) return;
-    this.#motion?.update(dt);
+    if (this.#disposed || !this.#actor || !this.#width || !this.#height) return;
+    this.#actor.update(dt);
     if (this.#zoomTime !== undefined && dt > 0) {
       this.#zoomTime += dt;
       const progress = Math.max(0, Math.min(1, this.#zoomTime / 0.22));
@@ -210,31 +194,22 @@ export class MonsterStage {
       if (progress > 0) this.#fitCamera();
       if (progress === 1) this.#zoomTime = undefined;
     }
-    const lift = this.#hopper?.position.y ?? 0;
-    this.#shadow.position.x = this.#hopper?.position.x ?? 0;
-    this.#shadow.material.opacity = 0.73 - lift * 0.81;
-    this.#shadow.scale.setScalar(0.98 + lift * 0.36);
+    if (this.#shadow.visible) {
+      const { position } = this.#actor.hopper;
+      this.#shadow.position.x = position.x;
+      this.#shadow.material.opacity = 0.73 - position.y * 0.81;
+      this.#shadow.scale.setScalar(0.98 + position.y * 0.36);
+    }
     this.#renderer.render(this.#scene, this.#camera);
-  }
-
-  #removeModel() {
-    if (!this.#model) return;
-    this.#turntable.remove(this.#model);
-    destroyModel(this.#model);
-    this.#motion = undefined;
-    this.#model = undefined;
-    this.#hopper = undefined;
-    this.#inlineBounds = undefined;
-    this.#orbitBounds = undefined;
   }
 
   dispose() {
     this.#disposed = true;
-    this.#removeModel();
+    this.#actor?.dispose();
     this.#shadow.geometry.dispose();
     this.#shadow.material.map.dispose();
     this.#shadow.material.dispose();
     this.#renderer.dispose();
-    this.#renderer.forceContextLoss();
+    this.#renderer.forceContextLoss?.();
   }
 }

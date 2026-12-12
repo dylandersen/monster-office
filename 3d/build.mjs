@@ -13,13 +13,18 @@ const designs = join(work, 'designs.json');
 
 try {
   writeFileSync(designs, JSON.stringify(monsterList));
-  const result = spawnSync(blender, [
-    '--background', '--factory-startup', '--python-exit-code', '1',
-    '--python', join(folder, 'build.py'), '--',
-    '--designs', designs, '--output', folder,
-  ], { stdio: 'inherit' });
-  if (result.error) throw result.error;
-  process.exitCode = result.status ?? 1;
+  for (const flags of [[], ['--small']]) {
+    const result = spawnSync(blender, [
+      '--background', '--factory-startup', '--python-exit-code', '1',
+      '--python', join(folder, 'build.py'), '--',
+      '--designs', designs, '--output', folder, ...flags,
+    ], { stdio: 'inherit' });
+    if (result.error) throw result.error;
+    if (result.status !== 0) {
+      process.exitCode = result.status ?? 1;
+      break;
+    }
+  }
 } finally {
   rmSync(work, { recursive: true });
 }

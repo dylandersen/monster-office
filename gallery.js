@@ -192,6 +192,9 @@ grid.addEventListener('click', (event) => {
 });
 
 bindButtons(detailStates, 'state', setDetailState);
+const requested = new URL(location.href).searchParams.get('type');
+const initial = monsterList.find(({ id }) => id === requested);
+if (initial) openMonster(initial);
 dialog.querySelector('.close-dialog').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (event) => {
   if (event.target === dialog) dialog.close();

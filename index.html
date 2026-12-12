@@ -4,11 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fafbf7">
-  <meta name="description" content="Meet 24 animated monster avatars. Preview their states, download a PNG, or use the source in your bot interface.">
+  <meta name="description" content="Meet 30 animated monster avatars. Preview their states, download a PNG, or use the source in your bot interface.">
   <title>Monster Office · Animated bot avatars</title>
   <link rel="icon" href="./favicon.png" type="image/png">
-  <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./gallery.js"></script>
+  <link rel="stylesheet" href="./styles.css?v=0.3.0">
+  <script type="importmap">
+  {
+    "imports": {
+      "./avatar/index.js": "./avatar/index.js?v=0.3.0",
+      "./avatar/element.js": "./avatar/element.js?v=0.3.0",
+      "./avatar/monsters.js": "./avatar/monsters.js?v=0.3.0",
+      "./avatar/render.js": "./avatar/render.js?v=0.3.0"
+    }
+  }
+  </script>
+  <script type="module" src="./gallery.js?v=0.3.0"></script>
 </head>
 <body>
   <header class="site-header" id="top">
@@ -20,6 +30,7 @@
       <nav aria-label="Main navigation">
         <a href="#collection">Collection</a>
         <a href="./3d/">3D Studio</a>
+        <a href="./office/?v=4">Office</a>
         <a href="#quick-start">Quick start</a>
       </nav>
       <a class="button header-download" href="./downloads/monster-office-kit.zip" download>
@@ -33,7 +44,7 @@
       <div class="hero-copy">
         <p class="hero-kicker"><span data-icon="sparkles"></span> Open-source avatar kit</p>
         <h1 id="hero-title">Little monsters.<br> Big bot energy.</h1>
-        <p class="hero-description">Give your bots a little personality with 24 animated monster avatars.</p>
+        <p class="hero-description">Give your bots a little personality with 30 animated monster avatars.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="#collection">Explore the collection <span data-icon="down"></span></a>
           <a class="button hero-3d-link" href="./3d/">Try in 3D <span data-icon="northeast"></span></a>
@@ -76,7 +87,7 @@
       </div>
       <div class="catalog-controls">
         <div class="filters" id="filters" role="group" aria-label="Filter by habitat">
-          <button type="button" data-family="All" aria-pressed="true">All <span class="filter-count">24</span></button>
+          <button type="button" data-family="All" aria-pressed="true">All <span class="filter-count">30</span></button>
           <button type="button" data-family="Garden" aria-pressed="false">Garden</button>
           <button type="button" data-family="Pantry" aria-pressed="false">Pantry</button>
           <button type="button" data-family="Space" aria-pressed="false">Space</button>
@@ -125,7 +136,8 @@
   <footer class="footer">
     <div class="footer-inner">
       <a class="brand" href="#top"><span class="brand-mark"><bot-avatar type="moss" size="26" paused aria-hidden="true"></bot-avatar></span> Monster Office</a>
-      <span>24 animated avatars · MIT license</span>
+      <span>30 animated avatars · MIT license</span>
+      <a href="./office/?v=4">Visit the office</a>
       <a href="#top">Back to top <span data-icon="up"></span></a>
     </div>
   </footer>

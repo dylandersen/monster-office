@@ -4,7 +4,7 @@ export const states = Object.freeze(['default', 'thinking', 'working', 'sleeping
 export const stateLabels = Object.freeze({ default: 'Idle', thinking: 'Thinking', working: 'Working', sleeping: 'Sleeping' });
 
 const INK = '#242334';
-const ART_SCALE = 3;
+const ART_SCALE = 4;
 const artCache = new Map();
 const inlineFrames = new WeakMap();
 let paperGrain;
@@ -17,7 +17,7 @@ function mix(first, second, amount) {
     const end = (b >> shift) & 255;
     return Math.round(start + (end - start) * amount);
   });
-  return `rgb(${channels.join(' ')})`;
+  return '#' + channels.map((channel) => channel.toString(16).padStart(2, '0')).join('');
 }
 
 function makeGrain() {
@@ -38,7 +38,7 @@ function makeGrain() {
   return tile;
 }
 
-function paintPart(ctx, outline, palette) {
+function paintPart(ctx, outline, palette, tip) {
   const [light, base, dark] = palette;
   const shape = new Path2D(outline);
   const color = ctx.createLinearGradient(23, 16, 72, 96);
@@ -52,6 +52,14 @@ function paintPart(ctx, outline, palette) {
 
   ctx.save();
   ctx.clip(shape);
+
+  if (tip) {
+    const tail = ctx.createLinearGradient(68, 74, 73, 92);
+    tail.addColorStop(0, tip + '00');
+    tail.addColorStop(1, tip);
+    ctx.fillStyle = tail;
+    ctx.fillRect(0, 74, 100, 26);
+  }
 
   const sheen = ctx.createRadialGradient(30, 25, 2, 35, 35, 49);
   sheen.addColorStop(0, 'rgb(255 255 255 / 0.29)');
@@ -107,11 +115,30 @@ function getArtwork(monster) {
     accent: [mix(accent, '#fff3d9', 0.47), accent, mix(accent, '#282741', 0.55)],
   };
 
-  for (const [outline, role] of monster.back ?? []) paintPart(ctx, outline, material[role]);
-  paintPart(ctx, monster.body, material.body);
+  if (monster.silhouette) {
+    paintPart(ctx, monster.silhouette, material.body, accent);
+  } else {
+    for (const [outline, role] of monster.back ?? []) paintPart(ctx, outline, material[role]);
+    paintPart(ctx, monster.body, material.body);
+  }
   for (const [outline, role] of monster.front ?? []) paintPart(ctx, outline, material[role]);
 
-  for (const [outline, color, opacity] of monster.marks ?? []) {
+  const [x, y, gap] = monster.face;
+  ctx.save();
+  ctx.clip(new Path2D(monster.silhouette ?? monster.body));
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(x + side * (gap + 6), y + 5);
+    ctx.scale(1, 0.66);
+    const blush = ctx.createRadialGradient(0, 0, 0, 0, 0, 8);
+    blush.addColorStop(0, '#ff817040');
+    blush.addColorStop(1, '#ff817000');
+    ctx.fillStyle = blush;
+    ctx.fillRect(-8, -8, 16, 16);
+    ctx.restore();
+  }
+  ctx.restore();
+  for (const [outline, color, opacity] of [...monster.marks, ...monster.inlays]) {
     ctx.fillStyle = colors[color];
     ctx.globalAlpha = opacity;
     ctx.fill(new Path2D(outline));
@@ -121,7 +148,72 @@ function getArtwork(monster) {
   return canvas;
 }
 
-function drawEyes(ctx, gap, open, sleep) {
+const featureCache = new WeakMap();
+
+function facePaths(features) {
+  if (featureCache.has(features)) return featureCache.get(features);
+  const { rx, ry, power, bow, tilt, star } = features.eye;
+  const powerSigned = v => Math.sign(v) * Math.abs(v) ** power;
+  const eyes = [-1, 1].map(side => {
+    const eye = new Path2D();
+    for (let j = 0; j < 32; j++) {
+      const a = j * Math.PI / 16;
+      const x = powerSigned(Math.cos(a));
+      const y = powerSigned(Math.sin(a));
+      eye.lineTo(rx * x, ry * y + side * tilt * x + bow * x * x);
+    }
+    eye.closePath();
+    const glint = new Path2D();
+    const u = -.3, r = Math.min(rx, ry) * .26;
+    const x = u * rx, y = -.38 * ry + tilt * side * u + bow * u * u;
+    if (star) {
+      glint.moveTo(x, y - 2);
+      glint.quadraticCurveTo(x + .35, y - .35, x + 1.9, y);
+      glint.quadraticCurveTo(x + .35, y + .35, x, y + 2);
+      glint.quadraticCurveTo(x - .35, y + .35, x - 1.9, y);
+      glint.quadraticCurveTo(x - .35, y - .35, x, y - 2);
+    } else {
+      glint.arc(x, y, r, 0, Math.PI * 2);
+    }
+    glint.closePath();
+    const v = .32;
+    const gx = v * rx, gy = .35 * ry + tilt * side * v + bow * v * v;
+    glint.moveTo(gx + .48 * r, gy);
+    glint.arc(gx, gy, .48 * r, 0, Math.PI * 2);
+    return { side, eye, glint };
+  });
+  const mouth = [['smile', INK], ['tooth', '#fff8e8'], ['tongue', '#ff92a1']]
+    .filter(([key]) => features[key])
+    .map(([key, color]) => [new Path2D(features[key]),color]);
+  const paths = { eyes, mouth };
+  featureCache.set(features, paths);
+  return paths;
+}
+
+function drawEyes(ctx, gap, open, sleep, features) {
+  if (features && sleep < .5) {
+    const { rx, ry, iris } = features.eye;
+    for (const { side, eye, glint } of facePaths(features).eyes) {
+      ctx.save();
+      ctx.translate(side * gap, -3.3);
+      ctx.scale(1, Math.max(.16, open));
+      ctx.fillStyle = INK;
+      ctx.fill(eye);
+      if (open > .45) {
+        ctx.clip(eye);
+        ctx.fillStyle = iris;
+        ctx.globalAlpha = .64;
+        ctx.beginPath();
+        ctx.ellipse(0, ry * .78, rx * .65, ry * .28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#fffbee';
+        ctx.fill(glint);
+      }
+      ctx.restore();
+    }
+    return;
+  }
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.strokeStyle = INK;
@@ -136,10 +228,31 @@ function drawEyes(ctx, gap, open, sleep) {
     ctx.moveTo(x - halfWidth, center + (1 - open));
     ctx.quadraticCurveTo(x, center - open * 5.6 - arc, x + halfWidth, center + (1 - open));
     ctx.stroke();
+    if (open > 0.55) {
+      ctx.fillStyle = 'rgb(255 253 245 / 0.85)';
+      ctx.beginPath();
+      ctx.arc(x - 1.15, center - open * 3.55, open * 0.98, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x + 1.22, center + open * 0.96, open * 0.51, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 }
 
-function drawMouth(ctx, kind, work, sleep) {
+function drawMouth(ctx, kind, work, sleep, features) {
+  if (features && sleep < .5) {
+    ctx.save();
+    ctx.translate(0, 10);
+    ctx.scale(1 + .1 * work, 1 + .22 * work);
+    ctx.translate(0, -10);
+    for (const [path,color] of facePaths(features).mouth) {
+      ctx.fillStyle = color;
+      ctx.fill(path);
+    }
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = INK;
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.9;
@@ -265,9 +378,9 @@ export function drawAvatar(ctx, options = {}) {
   ctx.translate(faceX + glance + gazeX * 3.4, faceY + gazeY * 2.1 - work * 0.8);
   ctx.save();
   ctx.translate(think * pondering * 2, -think * (2 + pondering));
-  drawEyes(ctx, gap, (1 - sleep) * (1 - blink * 0.97) * (1 - think * 0.23), sleep);
+  drawEyes(ctx, gap, (1 - sleep) * (1 - blink * 0.97) * (1 - think * 0.23), sleep, monster.features);
   ctx.restore();
-  drawMouth(ctx, monster.mouth, work, sleep);
+  drawMouth(ctx, monster.mouth, work, sleep, monster.features);
   ctx.restore();
 }
 

@@ -79,7 +79,9 @@ const designs = {
     name: 'Ripple', family: 'Tidepool', description: 'A smiling skate who prefers to go with the flow.',
     colors: ['#b8e8ff', '#75bde7', '#4671bc'], accent: '#6b6dc8', tile: '#e1f0fb',
     body: 'M10 59C17 57 24 51 29 43C35 32 46 32 53 36C66 31 75 36 81 46C88 54 93 54 96 58C99 64 90 71 77 73C69 81 59 85 53 83C46 84 37 79 28 75C17 75 8 69 8 64C8 62 9 61 10 59Z',
-    back: [path('M55 76C66 79 74 89 84 87C89 86 92 79 96 81C101 89 89 98 80 96C69 95 63 86 53 86Z', 'accent')],
+    // One outline for illustration. Blender welds the two different depths at the same root.
+    silhouette: 'M10 59C17 57 24 51 29 43C35 32 46 32 53 36C66 31 75 36 81 46C88 54 93 54 96 58C99 64 90 71 77 73Q73 77 68 79C75 85 81 89 86 85C90 81 93 79 96 81C100 89 89 98 80 96C67 95 61 83 53 83C46 84 37 79 28 75C17 75 8 69 8 64C8 62 9 61 10 59Z',
+    back: [path('M47 71C57 67 62 74 69 80C75 86 80 89 85 86C89 84 92 79 96 81C101 89 89 98 80 96C68 96 61 86 53 84C49 82 44 79 47 71Z', 'accent')],
     face: [52, 54, 12], mouth: 'smile',
     marks: [mark('M13 62Q25 66 34 57Q32 67 21 68ZM70 58Q85 64 93 59Q89 67 77 68Z', 'light', 0.78), dot(39, 46, 2, 'light'), dot(65, 45, 1.7, 'light')],
   },
@@ -137,7 +139,7 @@ const designs = {
     body: 'M7 73C7 65 16 60 24 60C24 46 32 35 47 34C62 33 69 44 71 54C76 51 85 55 84 63C92 65 96 68 96 74C95 84 75 87 49 87C21 87 7 84 7 73Z',
     front: [path('M69 33C70 27 77 22 79 17C85 24 88 31 84 36C80 43 69 40 69 33Z', 'accent')],
     face: [48, 58, 11], mouth: 'smile',
-    marks: [mark('M29 51Q34 40 47 40Q45 46 38 47Q32 54 29 51Z', 'cream', 0.7), mark('M12 74C18 72 25 72 31 77C25 80 18 79 12 76ZM67 78Q82 69 90 73Q81 80 67 79Z', 'light', 0.66)],
+    marks: [mark('M29 49Q34 39 47 39Q45 43 38 45Q32 51 29 49Z', 'cream', 0.7), mark('M12 74C18 72 25 72 31 77C25 80 18 79 12 76ZM67 78Q82 69 90 73Q81 80 67 79Z', 'light', 0.66)],
   },
   fizz: {
     name: 'Fizz', family: 'Space', description: 'A comet with a fizzy streak and ears tuned to faraway signals.',
@@ -174,7 +176,7 @@ const designs = {
     body: 'M24 35C32 29 67 27 77 35C87 43 91 63 85 74C79 85 24 86 17 74C12 65 15 42 24 35Z',
     back: [path('M41 35C40 28 42 22 48 18C46 14 46 10 50 7C55 3 61 6 63 10C66 17 60 23 54 22C51 26 50 30 51 36Z', 'accent'), path('M17 48C6 47 4 61 8 68C11 73 17 74 21 70ZM84 48C95 47 98 62 93 69C90 73 84 74 80 70Z', 'accent')],
     face: [50, 54, 12], mouth: 'smile',
-    marks: [mark('M25 51C28 41 38 39 50 39C68 39 75 43 77 53C79 69 71 74 51 74C32 74 22 67 25 51Z', 'light', 0.71), mark('M30 49Q34 44 44 44Q37 47 34 52Z', 'cream', 0.77)],
+    marks: [mark('M25 51C28 41 38 39 50 39C68 39 75 43 77 53C79 69 71 74 51 74C32 74 22 67 25 51Z', 'light', 0.71), mark('M29 50Q32 42 43 42Q35 44 32 51Z', 'cream', 0.77)],
   },
   sorbet: {
     name: 'Sorbet', family: 'Pantry', description: 'A scoop of raspberry and orange with a sunny disposition.',
@@ -199,10 +201,143 @@ const designs = {
     face: [45, 55, 11], mouth: 'smile',
     marks: [mark('M23 44Q30 28 47 25Q41 32 33 37Q27 44 23 44Z', 'light', 0.81), dot(24, 69, 3, 'accent', 0.76), dot(65, 68, 3, 'accent', 0.76), dot(33, 80, 1.9, 'light'), dot(70, 79, 1.7, 'light')],
   },
+  bloom: {
+    name: 'Bloom', family: 'Garden', description: 'A zinnia who wakes up a petal at a time.',
+    colors: ['#fff2a1', '#ffbd32', '#b46329'], accent: '#f45c84', tile: '#ffe0df',
+    body: 'M23 51C23 34 35 24 50 24C67 24 78 37 77 52C77 68 64 78 49 78C34 78 22 67 23 51Z',
+    back: [path('M35 19C38 0 62 0 65 19C81 8 94 25 82 37C101 36 104 60 84 64C96 78 78 94 65 82C64 101 36 102 35 82C21 94 5 77 16 64C-3 60 0 37 18 37C7 23 23 8 35 19Z', 'accent')],
+    face: [50, 50, 10], mouth: 'smile',
+    marks: [mark('M32 39Q36 30 48 30Q42 32 36 40Z'), dot(32, 56, 3.5, 'accent', 0.72), dot(68, 56, 3.5, 'accent', 0.72), dot(47, 38, 1.5, 'dark', 0.6), dot(52, 35, 1.6, 'dark', 0.6), dot(55, 39, 1.1, 'dark', 0.6)],
+  },
+  boba: {
+    name: 'Boba', family: 'Pantry', description: 'A milk tea who counts in tapioca pearls.',
+    colors: ['#ffedce', '#eab080', '#603144'], accent: '#428e8d', tile: '#f8e7d3',
+    body: 'M17 38C16 30 25 30 50 30C74 30 84 30 83 38L76 81C75 91 65 94 50 94C35 94 25 91 24 81Z',
+    back: [path('M54 31L65 6Q67 2 73 5Q80 7 78 12L66 36Z', 'accent')],
+    front: [path('M14 34C13 23 27 21 50 21C73 21 87 23 86 34C85 40 73 37 50 37C27 37 15 40 14 34Z', 'accent')],
+    face: [50, 55, 11], mouth: 'smile',
+    marks: [mark('M24 32Q25 26 42 26Q32 29 30 32Z', 'cream', 0.85), mark('M25 46Q26 42 30 43L31 54Q30 57 27 55Z'), dot(34, 76, 4, 'dark', 0.94), dot(46, 83, 4.3, 'dark', 0.94), dot(56, 75, 4.2, 'dark', 0.94), dot(66, 81, 3.6, 'dark', 0.94)],
+  },
+  flit: {
+    name: 'Flit', family: 'Space', description: 'A little moon bat who hears the stars hum.',
+    colors: ['#c5bafc', '#8871d8', '#48368d'], accent: '#583da4', tile: '#e5def9',
+    body: 'M25 48C19 38 21 20 26 16C31 13 40 25 43 32Q50 30 57 32C61 25 69 13 74 16C79 20 81 38 75 48C86 71 70 86 50 86C30 86 14 71 25 48Z',
+    back: [path('M30 58Q17 34 3 38C11 47 1 56 3 65Q12 62 16 73Q24 69 32 78ZM70 58Q83 34 97 38C89 47 99 56 97 65Q88 62 84 73Q76 69 68 78Z', 'accent')],
+    face: [50, 58, 11], mouth: 'fang',
+    marks: [mark('M28 26Q33 28 36 37L29 42Q26 35 28 26ZM72 26Q67 28 64 37L71 42Q74 35 72 26Z', 'light', 0.95), mark('M50 35Q51 41 56 42Q51 43 50 48Q49 43 44 42Q49 41 50 35Z', 'cream', 0.95), dot(31, 63, 2.7, 'light', 0.9), dot(69, 63, 2.7, 'light', 0.9)],
+  },
+  pinch: {
+    name: 'Pinch', family: 'Tidepool', description: 'A shore crab who applauds with both claws.',
+    colors: ['#ffbd83', '#fb6853', '#c83b44'], accent: '#e83e49', tile: '#ffded6',
+    body: 'M17 61C18 42 32 34 50 34C68 34 82 42 83 61C84 77 67 83 50 83C33 83 16 77 17 61Z',
+    back: [
+      path('M26 64Q17 63 12 50C0 47 0 29 7 20Q12 18 16 34Q22 24 27 25C34 29 29 43 21 48L32 55ZM74 64Q83 63 88 50C100 47 100 29 93 20Q88 18 84 34Q78 24 73 25C66 29 71 43 79 48L68 55Z', 'accent'),
+      path('M34 64C17 61 6 69 10 77Q13 80 23 73Q15 84 21 87Q25 89 36 75ZM66 64C83 61 94 69 90 77Q87 80 77 73Q85 84 79 87Q75 89 64 75Z', 'accent'),
+    ],
+    face: [50, 57, 12], mouth: 'tooth',
+    marks: [mark('M30 47Q36 39 48 40Q40 42 35 48Z'), dot(29, 62, 2.6, 'cream', 0.87), dot(34, 66, 1.5, 'cream', 0.8), dot(71, 62, 2.6, 'cream', 0.87), dot(66, 66, 1.5, 'cream', 0.8)],
+  },
+  miso: {
+    name: 'Miso', family: 'Pantry', description: 'A sesame rice ball wrapped in a snug seaweed scarf.',
+    colors: ['#ffffff', '#fff3da', '#254a49'], accent: '#ff8990', tile: '#ddede1',
+    body: 'M13 64C20 48 32 15 50 15C68 15 80 48 87 64C97 87 77 90 50 90C23 90 3 87 13 64Z',
+    face: [50, 52, 11], mouth: 'smile',
+    marks: [mark('M37 86L37 73Q37 69 41 69H59Q63 69 63 73L63 86Q52 89 37 86Z', 'dark', 1), mark('M39 34Q40 29 44 30Q44 34 39 34ZM50 24Q54 25 53 30Q49 29 50 24ZM56 35Q58 30 61 32Q61 36 56 35Z', 'dark', 0.96), dot(28, 59, 4.1, 'accent', 0.87), dot(72, 59, 4.1, 'accent', 0.87)],
+  },
+  lumen: {
+    name: 'Lumen', family: 'Tidepool', description: 'A lantern jelly who lights the way home through the kelp.',
+    colors: ['#b0fff1', '#36cecf', '#147eac'], accent: '#7561d8', tile: '#d2f4f2',
+    body: 'M10 55C10 31 27 12 50 12C73 12 90 31 90 55C90 70 77 75 69 67C64 77 56 75 50 70C44 75 36 77 31 67C23 75 10 70 10 55Z',
+    back: [path('M25 59C27 72 17 84 27 88C36 92 42 73 39 65L43 64C47 79 39 93 49 96C61 99 60 76 56 65L61 64C60 75 66 92 76 87C84 83 73 75 75 58Z', 'accent')],
+    face: [50, 45, 12], mouth: 'surprise',
+    marks: [mark('M24 36Q30 20 49 19Q36 24 32 36Z', 'light', 0.88), dot(59, 25, 3.2, 'cream', 0.85), dot(66, 30, 1.8, 'cream', 0.8), dot(27, 52, 3.6, 'accent', 0.68), dot(73, 52, 3.6, 'accent', 0.68), mark('M16 59Q23 65 31 60Q41 68 50 63Q59 68 69 60Q77 65 84 59Q81 71 69 64Q61 74 50 67Q39 74 31 64Q19 71 16 59Z', 'light', 0.83)],
+  },
+};
+
+// Small inlays share the same paths in the illustration and the sculpt.
+const glint = (x, y, r = 1) => dot(x, y, r, 'cream', 0.9);
+const sparkle = (x, y, r) => mark(
+  `M${x} ${y-r}q0 ${r} ${r} ${r}q${-r} 0 ${-r} ${r}q0 ${-r} ${-r} ${-r}q${r} 0 ${r} ${-r}Z`, 'cream', 0.95,
+);
+const inlays = {
+  moss: [mark('M39 15Q47 15 51 24ZM56 25Q60 17 70 15Z', 'light', .68), dot(22, 71, 1.2, 'accent'), glint(74, 59, 1.4)],
+  pip: [mark('M27 43Q39 38 38 30Q40 40 35 44Z'), glint(29, 47, 1.6), dot(25, 68, 1.3, 'cream'), glint(78, 69)],
+  nori: [mark('M10 41Q16 43 21 51Q12 46 10 41ZM90 41Q84 43 80 51Q88 46 90 41Z'), glint(30, 48, 1.5), dot(52, 39, 1.6, 'accent', .44)],
+  mallow: [mark('M26 58L28 56L27 61L25 62ZM76 61L78 59L77 64L75 65Z','cream',.82), glint(34, 37, 1.7)],
+  orbit: [sparkle(36, 53, 3), glint(30, 50), glint(59, 28, 1.5), dot(64, 76, 3.2, 'dark', .33), dot(69, 72, 1.6, 'dark', .42)],
+  dumpling: [mark('M49 43Q55 35 56 28Q59 37 49 43Z','cream',.76), glint(31, 52, 1.6), glint(28, 70), glint(74, 70)],
+  fig: [mark('M56 20Q59 14 66 12Z','cream',.83), mark('M48 26Q53 35 49 46Q51 37 48 26Z','dark',.45), glint(26, 62, 1.5), glint(70, 76)],
+  pebble: [dot(39, 38, 2.3, 'light'), glint(44, 36), mark('M57 38Q67 41 68 51Q64 43 57 38Z','cream',.75), dot(26, 62, 1.8, 'dark', .36)],
+  ripple: [mark('M19 55Q27 51 34 43Q28 54 19 55ZM70 42Q77 51 86 54Q75 53 70 42Z'), glint(30, 54, 1.5), glint(73, 54, 1.5)],
+  dot: [mark('M50 27Q52 31 51 39L49 39Z','dark',.62), glint(25, 47, 1.8), glint(70, 42, 1.5), glint(75, 65, 1.4)],
+  nova: [sparkle(27, 46, 4), glint(34, 43, 1.4), sparkle(72, 47, 2.8), glint(68, 72)],
+  truffle: [dot(23, 50, 2.4, 'cream'), glint(41, 34, 1.3), dot(57, 26, 1.6, 'cream'), glint(74, 33), dot(54, 44, 3, 'cream', .79)],
+  taffy: [mark('M9 44L21 54L10 50ZM93 44L81 54L92 50ZM9 60L20 56L12 61ZM93 60L82 56L90 61Z','cream',.61), glint(45, 37, 1.8)],
+  kelp: [mark('M12 34Q14 48 21 51Q16 46 12 34ZM91 40Q90 54 82 57Q89 48 91 40ZM41 15Q49 18 48 27Z'), glint(33, 49, 1.4), glint(37, 71), glint(71, 71)],
+  wisp: [sparkle(65, 40, 4.1), glint(58, 36, 1.3), sparkle(40, 76, 2.7), dot(62, 72, 1.7,'cream')],
+  puddle: [mark('M73 34Q71 29 79 24Q76 33 73 34Z','cream',.87), glint(81, 35), dot(68, 63, 2.3, 'accent', .7), glint(73, 60, 1.2)],
+  fizz: [sparkle(64, 39, 3.4), dot(67, 33, 1.5, 'cream'), glint(69, 18, 1.9), mark('M9 47L21 50L16 51Z')],
+  bramble: [mark('M24 26Q25 32 32 35Q27 34 24 26ZM85 27Q84 33 78 36Q83 35 85 27Z','cream',.69), glint(36, 68, 1.35), glint(66, 68, 1.35)],
+  crumb: [dot(42, 35, 1.4, 'dark'), dot(28, 49, 1.3, 'dark'), glint(29, 52), dot(47, 79, 1.1, 'dark'), dot(68, 48, 1.4, 'dark'), glint(65, 71), glint(55, 39, 1.6)],
+  inky: [glint(27, 45, 1.5), dot(64, 33, 2.3, 'light'), glint(69, 37, 1.15), dot(34, 77, 1.4,'cream'), dot(76, 74, 1.4,'cream')],
+  beacon: [glint(53, 10, 2.1), mark('M41 33H58V35H41Z', 'dark', .55), dot(64, 34, 1.55,'accent',1), glint(69, 35)],
+  sorbet: [mark('M37 10L44 13L37 18L35 16ZM44 22L49 17L52 19L46 24Z','cream',.9), dot(62, 37, 1.8, 'accent', .9), glint(67, 41, 1.3)],
+  scallop: [glint(40, 36, 1.4), glint(56, 31, 1.6), glint(72, 37, 1.3), dot(32, 65, 2.6, 'accent'), dot(71, 65, 2.6, 'accent')],
+  eclipse: [sparkle(38, 34, 3.8), glint(47, 27, 1.55), dot(38, 74, 1.25, 'cream'), sparkle(57, 80, 3.3)],
+  bloom: [mark('M47 10Q50 6 53 10L50 20ZM12 48Q8 51 12 54L20 51ZM88 48Q92 51 88 54L80 51ZM47 90Q50 94 53 90L50 81Z','light',.68), glint(31, 55), glint(67, 55)],
+  boba: [mark('M64 10L76 15L74 19L62 14Z','cream',.92), glint(33, 75, 1.28), glint(45, 82, 1.28), glint(55, 74, 1.2), glint(65, 80), dot(72, 65, 1.7,'light')],
+  flit: [mark('M9 42Q20 45 23 61Q17 48 9 42ZM91 42Q80 45 77 61Q83 48 91 42Z'), sparkle(13, 55, 3.5), sparkle(87, 55, 3.5)],
+  pinch: [mark('M7 26Q5 38 12 40Q8 35 7 26ZM93 26Q95 38 88 40Q92 35 93 26Z','cream',.84), glint(19, 40, 1.6), glint(81, 40, 1.6)],
+  miso: [mark('M41 83L41 73Q46 71 53 73L44 75ZM47 39L50 35Q53 38 47 39Z','light',.51), glint(27, 58, 1.4), glint(71, 58, 1.4)],
+  lumen: [mark('M28 77Q26 82 29 85L30 78ZM48 78Q46 89 50 92L51 80ZM71 76L71 85Q75 80 71 76Z','light',.78), glint(22, 42, 1.4), glint(74, 34, 1.5)],
+};
+
+// Local face coordinates are shared by the canvas and the Blender sculpt.
+// rx/ry are enamel radii, tilt raises the outside corners when negative,
+// and bow curves the upper and lower lids together.
+const features = {
+  nori: {
+    eye: { rx: 4.7, ry: 4.15, power: 1, tilt: .35, bow: -.45, iris: '#3499a8' },
+    smile: 'M-7 8.6 Q-3.2 11.8 0 10 Q3.2 11.8 7 8.6 C8.2 8.3 8.4 9.9 7.3 10.7 Q3.8 13.8 0 12.2 Q-3.8 13.8 -7.3 10.7 C-8.4 9.9 -8.2 8.3 -7 8.6Z',
+  },
+  orbit: {
+    eye: { rx: 4.15, ry: 5.15, power: .93, tilt: 0, bow: 0, iris: '#7961ca', star: true },
+    smile: 'M-4.5 9.7 Q.8 12.3 4.5 7.3 C5.4 6.2 6.6 7.2 6 8.4 Q2.2 15 -5.1 11.5 C-6.1 10.8 -5.7 9.2 -4.5 9.7Z',
+  },
+  dumpling: {
+    eye: { rx: 4.3, ry: 2.65, power: .82, tilt: .35, bow: 2.25, iris: '#905958' },
+    smile: 'M-3.8 8 Q0 10.2 3.8 8 C5 7.6 5.3 8.8 4.7 9.8 Q0 16 -4.7 9.8 C-5.3 8.8 -5 7.6 -3.8 8Z',
+  },
+  pebble: {
+    eye: { rx: 4.2, ry: 3.45, power: .63, tilt: 0, bow: -.7, iris: '#5b8290' },
+    smile: 'M-3.4 9.6 Q.6 9.9 3.5 8.4 C4.8 7.8 5.5 9.4 4.2 10.3 Q1.6 12.2 -3.6 11.7 C-5 11.5 -4.9 9.5 -3.4 9.6Z',
+  },
+  bloom: {
+    eye: { rx: 3.4, ry: 4.5, power: 1, tilt: .95, bow: .65, iris: '#b06139' },
+    smile: 'M-5 8.3 Q0 7.2 5 8.3 C5.6 11.3 2.8 15.4 0 15.4 C-2.8 15.4 -5.6 11.3 -5 8.3Z',
+    tongue: 'M-3.2 12.8 Q0 10.6 3.2 12.8 Q0 16.8 -3.2 12.8Z',
+  },
+  boba: {
+    eye: { rx: 4.45, ry: 4.55, power: 1, tilt: 0, bow: 0, iris: '#b16c43' },
+    smile: 'M-2.6 8.5 C-2.6 5.6 2.5 5.6 2.5 8.5 L2.5 9.8 C2.5 12.8 -2.6 12.8 -2.6 9.8Z',
+  },
+  flit: {
+    eye: { rx: 3.85, ry: 4.9, power: 1.12, tilt: -2, bow: -.8, iris: '#9164e1' },
+    smile: 'M-6.2 8.2 Q0 10.7 6.2 8.2 C5.7 13.5 3.5 15.4 0 15.4 C-3.5 15.4 -5.7 13.5 -6.2 8.2Z',
+    tooth: 'M-5 9.6 L-2 10.1 L-3.4 13.2Z M5 9.6 L2 10.1 L3.4 13.2Z',
+    tongue: 'M-2.3 14 Q0 11.8 2.3 14 Q0 15.9 -2.3 14Z',
+  },
+  pinch: {
+    eye: { rx: 3.65, ry: 5.6, power: .56, tilt: -.95, bow: 0, iris: '#a65362' },
+    smile: 'M-6.4 8.6 Q0 9.1 6.4 8.6 C6.4 12 3.8 14.5 0 14.5 C-3.8 14.5 -6.4 12 -6.4 8.6Z',
+    tooth: 'M-3.5 9.5 L2 9.5 L1.9 11.1 Q1.7 12 -1 12 Q-3.3 12 -3.5 11.1Z',
+  },
 };
 
 export const monsters = Object.freeze(Object.fromEntries(
-  Object.entries(designs).map(([id, design]) => [id, Object.freeze({ id, ...design })]),
+  Object.entries(designs).map(([id, design]) => [id, Object.freeze({
+    id, ...design, inlays: inlays[id] ?? [], features: features[id],
+  })]),
 ));
 
 export const monsterList = Object.freeze(Object.values(monsters));

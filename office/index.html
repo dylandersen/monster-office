@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f9fbf5">
+  <title>The office · Monster Office</title>
+  <link rel="icon" href="../favicon.png">
+  <link rel="stylesheet" href="../styles.css?v=0.3.0">
+  <link rel="stylesheet" href="./office.css?v=4">
+  <!-- Pin shared dependencies too. A new entry URL alone still reuses an
+       older Studio renderer with an incompatible set of named exports. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "../3d/vendor/stage-runtime.js": "../3d/vendor/stage-runtime.js?v=0.3.0",
+      "../avatar/index.js": "../avatar/index.js?v=0.3.0",
+      "../avatar/element.js": "../avatar/element.js?v=0.3.0",
+      "../avatar/monsters.js": "../avatar/monsters.js?v=0.3.0",
+      "../avatar/render.js": "../avatar/render.js?v=0.3.0",
+      "../3d/model-source.js": "../3d/model-source.js?v=0.3.0",
+      "../3d/motion.js": "../3d/motion.js?v=0.3.0",
+      "../3d/clay.js": "../3d/clay.js?v=0.3.0",
+      "./hands.js": "./hands.js?v=4",
+      "./hands-data.js": "./hands-data.js?v=4",
+      "./fittings.js": "./fittings.js?v=4",
+      "./thumbnails.js": "./thumbnails.js?v=4",
+      "./seating.js": "./seating.js?v=4",
+      "./layout.js": "./layout.js?v=4",
+      "./world.js": "./world.js?v=4",
+      "./furniture.js": "./furniture.js?v=4"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../"><span class="brand-mark"><bot-avatar type="moss" size="31" paused aria-hidden="true"></bot-avatar></span>Monster Office</a>
+    <nav aria-label="Main navigation">
+      <a href="../#collection">Collection</a><a href="../3d/">3D Studio</a><a href="./" aria-current="page">Office</a>
+    </nav>
+    <div class="actions">
+      <button id="undo" disabled title="Undo last change" aria-label="Undo last change" data-icon="undo"></button>
+      <button id="redo" disabled title="Redo last change" aria-label="Redo last change" data-icon="redo"></button>
+      <button id="labels" title="Show activities" aria-label="Show activities" data-icon="labels" aria-pressed="false"></button>
+      <button id="pause" title="Pause animation" aria-label="Pause animation" data-icon="pause"></button>
+      <button id="present" title="Hide roster" aria-label="Hide roster" aria-pressed="false" data-icon="expand"></button>
+    </div>
+  </header>
+  <main>
+    <section id="space" aria-label="3D office">
+      <div class="banner">
+        <h1>The loft</h1>
+        <span id="count"></span>
+      </div>
+      <div class="views">
+      <select id="team" aria-label="Team scenes" title="Rearrange the team for an activity">
+        <option value="" disabled selected>Team scenes</option>
+        <option value="focus">Focus</option>
+        <option value="standup">Stand-up</option>
+        <option value="wrap">Wrap-up</option>
+        <option value="empty">Clear seats</option>
+      </select>
+      <select id="tour" aria-label="Go to a view">
+        <option value="">Whole office</option>
+        <option value="desk">Workstations</option>
+        <option value="meeting">Meeting table</option>
+        <option value="sofa">Listening lounge</option>
+        <option value="sunroom">Sunroom</option>
+        <option value="grove">Atrium</option>
+        <option value="shelf">Hardware lab</option>
+        <option value="cart">Coffee bar</option>
+      </select>
+      </div>
+      <div id="viewport">
+        <canvas id="scene" aria-hidden="true"></canvas>
+        <div id="objects" role="group" aria-label="Furniture"></div>
+        <svg id="guide" aria-hidden="true"><polygon/></svg>
+        <div id="targets" role="group" aria-label="Office seating"></div>
+        <div id="loading" role="status">
+          <span>Opening the office…</span>
+          <a href="" hidden>Try again</a>
+          <noscript>Enable JavaScript to use the office.</noscript>
+        </div>
+      </div>
+      <div class="tools" role="group" aria-label="Camera controls">
+        <button aria-label="Zoom out" title="Zoom out" data-icon="minus" id="out"></button>
+        <button aria-label="Reset zoom" id="scale" title="Reset zoom">100%</button>
+        <button aria-label="Fit room" title="Fit room" data-icon="fit" id="fit"></button>
+        <button aria-label="Zoom in" title="Zoom in" data-icon="plus" id="in"></button>
+        <span></span>
+        <button aria-label="Rotate left" title="Rotate left" data-icon="left" id="left"></button>
+        <button aria-label="Rotate right" title="Rotate right" data-icon="right" id="right"></button>
+      </div>
+      <button id="retry" hidden>2D view · Retry 3D</button>
+      <p id="hint" role="status">Drag the room to rotate</p>
+      <div id="inspector" hidden>
+        <div class="identity">
+          <bot-avatar id="portrait" inline paused size="38" aria-hidden="true"></bot-avatar>
+          <div><strong id="who"></strong><small id="where"></small></div>
+          <button title="Close" aria-label="Close" id="close" data-icon="close"></button>
+        </div>
+        <div class="poses" role="group" aria-label="Activity">
+          <button data-state="working">Working</button>
+          <button data-state="thinking">Thinking</button>
+          <button data-state="listening">Listening</button>
+          <button data-state="reading">Reading</button>
+          <button data-state="waiting">Waiting</button>
+          <button data-state="celebrating">Celebrating</button>
+          <button data-state="idle">Idle</button>
+        </div>
+        <div class="moves"><button id="look">Zoom to</button><button id="move">Move</button><button id="remove">Remove</button></div>
+      </div>
+      <div id="editor" hidden>
+        <div class="identity"><strong id="object-title"></strong>
+          <button id="close-item" data-icon="close" aria-label="Close item" title="Close"></button>
+        </div>
+        <select id="details" aria-label="Item details" hidden></select>
+        <div id="finishes" role="group" aria-label="Color"></div>
+        <div class="moves"><button id="rotate">Rotate</button><button id="copy">Duplicate</button><button id="delete">Delete</button></div>
+        <small>Drag to move · Arrow keys to nudge</small>
+      </div>
+    </section>
+
+    <aside aria-label="Customize the office">
+      <div class="shelf-head">
+        <div class="shelf-title" role="group" aria-label="Place in room">
+          <button id="monsters" aria-pressed="true">Monsters</button>
+          <button id="items" aria-pressed="false">Items</button>
+        </div>
+        <p id="tip">Drag a monster to a seat, or click to place.</p>
+        <label class="search"><span data-icon="search"></span><input id="find" type="search" placeholder="Find a monster" aria-label="Search monsters by name or habitat"></label>
+      </div>
+      <div id="roster" tabindex="-1"></div>
+      <div id="inventory" hidden></div>
+      <p id="no-match" hidden>No matches.</p>
+      <div id="files">
+        <button id="save">Save layout</button>
+        <button id="load">Load</button>
+        <input type="file" id="import" accept=".json" hidden>
+        <button id="reset" title="Restore the starter layout">Reset room</button>
+      </div>
+    </aside>
+  </main>
+  <div id="ghost" hidden><bot-avatar inline paused size="78"></bot-avatar></div>
+  <script>
+    // This guard runs even if a module fails before its first statement.
+    const loading = document.getElementById('loading');
+    function unavailable(error) {
+      if (loading.hidden) return;
+      console.error(error);
+      const link = loading.querySelector('a');
+      const fromDisk = location.protocol === 'file:' && document.querySelector('script[type="importmap"]');
+      loading.querySelector('span').textContent = fromDisk
+        ? 'This page uses a local server. The standalone office opens directly.'
+        : 'The office files couldn’t load. Check the connection and try again.';
+      if (fromDisk) {
+        link.textContent = 'Open standalone office';
+        link.href = '../downloads/monster-office-workroom.html';
+      }
+      link.hidden = false;
+    }
+    const timeout = setTimeout(() => unavailable(new Error('Office scripts timed out')), 12000);
+    import('./office.js?v=4').catch(unavailable).finally(() => clearTimeout(timeout));
+  </script>
+</body>
+</html>

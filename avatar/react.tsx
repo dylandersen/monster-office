@@ -7,7 +7,8 @@ export type BotAvatarType =
   | 'moss' | 'pip' | 'nori' | 'mallow' | 'orbit' | 'dumpling'
   | 'fig' | 'pebble' | 'ripple' | 'dot' | 'nova' | 'truffle'
   | 'taffy' | 'kelp' | 'wisp' | 'puddle' | 'fizz' | 'bramble'
-  | 'crumb' | 'inky' | 'beacon' | 'sorbet' | 'scallop' | 'eclipse';
+  | 'crumb' | 'inky' | 'beacon' | 'sorbet' | 'scallop' | 'eclipse'
+  | 'bloom' | 'boba' | 'flit' | 'pinch' | 'miso' | 'lumen';
 
 export type BotAvatarProps = HTMLAttributes<HTMLElement> & {
   type?: BotAvatarType;
