@@ -30,10 +30,13 @@ function backdrop(renderer, scene, camera, pickup) {
   const fill = new DirectionalLight(0xd3ebff,.59);
   fill.position.set(6,4,-3);
   room.add(sun, fill, new HemisphereLight(0xfffcf8,0xe5d6df,1.53));
-  for(const lamp of room.children){
-    const copy=lamp.clone();
-    copy.castShadow=false;
-    pickup.add(copy);
+  // Moving props and drag previews render separately from the baked room.
+  for(const layer of [scene,pickup]) {
+    for(const lamp of room.children){
+      const copy=lamp.clone();
+      copy.castShadow=false;
+      layer.add(copy);
+    }
   }
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
@@ -345,7 +348,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       if(!lifted) seat=life.pose(actor,seat);
       seatActor(actor,seat,dt);
       if(!lifted) life.animate(actor);
-      if(seat.desk) (rider?movingHands:hands).add(actor,seat,elapsed+actor.index*.74);
+      if(seat.desk || seat.grips) (rider?movingHands:hands).add(actor,seat,elapsed+actor.index*.74);
     }
     hands.end();
     renderer.render(scene,camera);

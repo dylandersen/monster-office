@@ -160,6 +160,7 @@ function pose(arm, rig, seat, time, positions, normals, first) {
 
   // Each key press has a short arc and a held contact, with alternate fingers
   // and occasional pauses. Thinking leaves both palms resting on the keyboard.
+  const grip = seat.grips?.[side];
   const typing = activity==='working';
   const reading = activity==='reading';
   const tap = typing ? Math.max(0,Math.sin(time*16.8+side*1.56+.37*Math.sin(time*5.4))) : 0;
@@ -168,9 +169,12 @@ function pose(arm, rig, seat, time, positions, normals, first) {
   const x = side*(reading ? .18 : .33) + (typing ? Math.sin(time*5.6+side)*.048 : 0);
   const z = reading ? .803+Math.sin(time*3.2)*.024 : .807 + (typing ? Math.sin(time*4.4+side)*.028 : 0);
   const sin=Math.sin(seat.yaw), cos=Math.cos(seat.yaw);
-  const wx=seat.x+x*cos+z*sin, wy=keyboardTop+pad*size+lift, wz=seat.z+z*cos-x*sin;
-  const angle=seat.yaw-side*(reading ? .19 : .32);
+  const angle=seat.yaw-side*(grip ? .48 : reading ? .19 : .32);
   const ca=Math.cos(angle), sa=Math.sin(angle);
+  // A held object meets the middle of the sculpted palm, beyond the wrist.
+  const wx=grip ? grip.x-.15*size*sa : seat.x+x*cos+z*sin;
+  const wy=grip ? grip.y : keyboardTop+pad*size+lift;
+  const wz=grip ? grip.z-.15*size*ca : seat.z+z*cos-x*sin;
   // Express the animated shoulder in the wrist frame. Smoothstep weights bind
   // the ends exactly, with a soft bend outwards through the elbow. The palm
   // and fingers remain rigid to preserve the sculpt and true key contact.
@@ -235,11 +239,11 @@ export function createHands(scene) {
       dirty=false;
     },
     add(actor,seat,time) {
-      const {state}=actor;
+      const state=seat.grips ? 'carrying' : actor.state;
       const both=state==='thinking' || state==='working';
       let data=rigs.get(actor);
       if (!data) {
-        if (!both && state!=='reading') return;
+        if (!seat.grips && !both && state!=='reading') return;
         data=rig(actor);
         rigs.set(actor,data);
       }
@@ -254,7 +258,8 @@ export function createHands(scene) {
       const change=delta>0 ? delta/.24 : 1;
       data.mesh.updateWorldMatrix(true,false);
       for (const arm of data.arms) {
-        const active=both || (state==='reading' && arm.side===1);
+        const active=seat.grips ? !!seat.grips[arm.side] : both || (state==='reading' && arm.side===1);
+        if (seat.grips || arm.activity==='carrying') arm.reach=active ? 1 : 0;
         if (active) arm.activity=state;
         arm.reach=clamp(arm.reach+(active ? change : -change));
         if (!arm.reach) continue;

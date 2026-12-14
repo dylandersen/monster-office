@@ -360,10 +360,18 @@ body.focus:not(.choosing) .seat.empty:not(:hover,:focus-visible) span { display:
 .dragging .seat:not(.over) span {opacity:.45}
 
 .thought {
-  position:absolute; z-index:21000; transform:translate(-50%,-100%); pointer-events:none;
-  min-width:35px; padding:6px 11px; border:1px solid #55382120; border-radius:18px;
-  background:#fffef7; color:#204535; text-align:center; font:800 19px/1.15 var(--display);
-  filter:drop-shadow(0 3px 4px #3a281938);
+  position:absolute; z-index:21000; transform:translate(-50%,calc(-100% - 7px)); pointer-events:none;
+  padding:4px 9px; border-radius:48% 48% 45% 45% / 52%;
+  background:#fffef7; box-shadow:inset 0 -2px 3px #d19c6226;
+  filter:drop-shadow(0 1px 1px #64391b35) drop-shadow(0 4px 5px #3a281928);
+}
+.thought img {
+  display:block; width:clamp(36px,4vw,48px); aspect-ratio:1; object-fit:contain;
+}
+.distant .thought img { width:33px; }
+@media (prefers-reduced-motion:no-preference) {
+  .thought { transform-origin:50% 100%; animation:thought-pop .24s cubic-bezier(.22,1.5,.45,1); }
+  @keyframes thought-pop { from { scale:.65; opacity:0; } }
 }
 .thought::after, .seat :is(b,em)::after {
   content:''; position:absolute; bottom:-6px; left:43%; width:12px; height:9px;

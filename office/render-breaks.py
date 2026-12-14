@@ -18,17 +18,15 @@ scene.cycles.samples = 28
 bpy.ops.render.render(write_still=True)
 scene.render.resolution_percentage = 60
 scene.cycles.samples = 7
-# A camera-facing speech balloon with the same ivory and pine palette as .thought.
+# Reuse the browser's transparent reaction renders on an ivory speech balloon.
 paper = bpy.data.materials.new('Speech')
 paper.diffuse_color = (1,.99,.92,1)
-ink = bpy.data.materials.new('Ink')
-ink.diffuse_color = (.014,.061,.037,1)
-for mat in (paper,ink):
-    mat.use_nodes = True
-    nodes = mat.node_tree.nodes
-    emission = nodes.new('ShaderNodeEmission')
-    emission.inputs['Color'].default_value = mat.diffuse_color
-    mat.node_tree.links.new(emission.outputs[0],nodes.get('Material Output').inputs['Surface'])
+paper.use_nodes = True
+nodes = paper.node_tree.nodes
+emission = nodes.new('ShaderNodeEmission')
+emission.inputs['Color'].default_value = paper.diffuse_color
+output = next(node for node in nodes if node.type == 'OUTPUT_MATERIAL')
+paper.node_tree.links.new(emission.outputs[0],output.inputs['Surface'])
 bpy.ops.mesh.primitive_cylinder_add(vertices=64,radius=.43,depth=.055)
 balloon = bpy.context.object
 balloon.data.materials.append(paper)
@@ -41,6 +39,20 @@ tail = bpy.data.objects.new('Tail',mesh)
 scene.collection.objects.link(tail)
 mesh.materials.append(paper)
 tail.parent = balloon
+bpy.ops.mesh.primitive_plane_add(size=.59)
+bubble = bpy.context.object
+bubble.parent = balloon
+bubble.location = (0,0,.033)
+art = paper.copy()
+bubble.data.materials.append(art)
+nodes = art.node_tree.nodes
+links = art.node_tree.links
+texture = nodes.new('ShaderNodeTexImage')
+mix = nodes.new('ShaderNodeMixRGB')
+mix.inputs[1].default_value = paper.diffuse_color
+links.new(texture.outputs['Alpha'],mix.inputs[0])
+links.new(texture.outputs['Color'],mix.inputs[2])
+links.new(mix.outputs[0],next(n for n in nodes if n.type=='EMISSION').inputs['Color'])
 for take in json.loads((folder/'takes.json').read_text()):
     actor = scene.objects[take['id']]
     partner = scene.objects.get(take.get("partner",""))
@@ -49,18 +61,7 @@ for take in json.loads((folder/'takes.json').read_text()):
     initial = actor.matrix_world.copy()
     seat = take['home']
     base = actor.dimensions.z/2
-    bpy.ops.object.text_add()
-    bubble = bpy.context.object
-    bubble.data.align_x = 'CENTER'
-    bubble.data.align_y = 'CENTER'
-    bubble.parent = balloon
-    bubble.location = (0,0,.05)
-    bubble.data.materials.clear()
-    bubble.data.materials.append(ink)
-    bubble.data.extrude = .008
-    bubble.data.bevel_depth = .013
-    bubble.data.body = take['symbol']
-    bubble.data.size = .74
+    texture.image = bpy.data.images.load(str(folder/take['image']))
     camera.data.ortho_scale = 7.9
     for i,p in enumerate(take['samples']):
         actor.location = (p['x'],-p['z'],p['y']+base+.015)
@@ -85,4 +86,3 @@ for take in json.loads((folder/'takes.json').read_text()):
     if partner:
         partner.matrix_world = rest
     actor.matrix_world = initial
-    bpy.data.objects.remove(bubble,do_unlink=True)

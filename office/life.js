@@ -1,91 +1,16 @@
-import {
-  Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, CylinderGeometry, TorusGeometry, SphereGeometry,
-  RoundedBoxGeometry, PlaneGeometry, CanvasTexture,
-} from '../3d/vendor/stage-runtime.js';
+import { props } from './props.js';
+import { reactions } from './reactions.js';
 import { navigation, planTrip, sampleTrip, routines, shuffle, floorCell, findSeat } from './routines.js';
 import { monsters } from '../avatar/monsters.js';
 
-function props(scene) {
-  const cup=new Group(), book=new Group(), water=new Group();
-  function add(parent,geometry,color,x,y,z) {
-    const mesh=new Mesh(geometry,new MeshLambertMaterial({color}));
-    mesh.position.set(x,y,z);
-    parent.add(mesh);
-    return mesh;
-  }
-  add(cup,new CylinderGeometry(.168,.132,.31,32),0xe69156,0,0,0);
-  add(cup,new TorusGeometry(.158,.018,10,32),0xffedd3,0,.153,0).rotation.x=Math.PI/2;
-  add(cup,new TorusGeometry(.092,.031,10,24),0xffd49b,.17,0,0);
-  const drink=add(cup,new CylinderGeometry(.144,.144,.01,32),0x5e311d,0,.153,0);
-  for(const side of [-1,1]) {
-    const page=new Group();
-    book.add(page);
-    page.rotation.y=side*.38;
-    add(page,new RoundedBoxGeometry(.36,.46,.06,2,.025),0x22564c,side*.18,0,0);
-    add(page,new RoundedBoxGeometry(.33,.42,.05,2,.02),0xffecc3,side*.18,0,-.035);
-  }
-  const pencil=new Group();
-  book.add(pencil);
-  add(pencil,new CylinderGeometry(.022,.022,.38,8),0xf19828,0,.19,0);
-  add(pencil,new CylinderGeometry(.022,0,.07,8),0x453022,0,-.035,0);
-  pencil.rotation.set(-.53,0,-.4);
-  for(let i=0;i<9;i++) add(water,new SphereGeometry(.042,8,6),0x84dbff,0,0,0);
-  const stamp=document.createElement('canvas');
-  stamp.width=stamp.height=64;
-  const ctx=stamp.getContext('2d');
-  const fade=ctx.createRadialGradient(32,32,2,32,32,32);
-  fade.addColorStop(0,'#24102288');
-  fade.addColorStop(1,'#24102200');
-  ctx.fillStyle=fade;
-  ctx.fillRect(0,0,64,64);
-  const shadow=new Mesh(new PlaneGeometry(2.2,1.7),new MeshBasicMaterial({
-    map:new CanvasTexture(stamp),transparent:true,depthWrite:false,
-  }));
-  shadow.rotation.x=-Math.PI/2;
-  const group=new Group();
-  group.add(cup,book,water,shadow);
-  scene.add(group);
-  return {
-    hide(){ group.visible=false; },
-    pose(p,action,time) {
-      group.visible=true;
-      shadow.visible=p.y<.73;
-      shadow.position.set(p.x,.045,p.z);
-      shadow.material.opacity=Math.max(0,1-p.y);
-      const t=p.phase??0;
-      const drinking=action==='coffee'||action==='tea';
-      const pour=action==='water' && t>.7 && t<3.5;
-      const holding=(p.atStop && t>.52) || p.returning;
-      cup.visible=(drinking && holding) || pour;
-      book.visible=(action==='sketch' && p.atStop) || (action==='book' && holding);
-      pencil.visible=action==='sketch';
-      if(pencil.visible) pencil.position.set(.16+.1*Math.sin(t*9),.08*Math.cos(t*6),-.17);
-      water.visible=pour;
-      drink.material.color.setHex(action==='tea'?0x9baf46:0x583522);
-      const sip=drinking && t>1.15 ? Math.max(0,Math.sin((t-1.15)*3.5)) : 0;
-      const yaw=p.yaw, reach=pour?1.05:.79-.17*sip;
-      for(const prop of [cup,book]) {
-        prop.position.set(p.x+Math.sin(yaw)*reach+.31*Math.cos(yaw),p.y+(pour?1.57:.57)+sip*.32,
-          p.z+Math.cos(yaw)*reach-.31*Math.sin(yaw));
-        prop.rotation.set(pour?1.15:-sip*.54,yaw,0,'YXZ');
-      }
-      water.position.copy(cup.position);
-      water.rotation.y=yaw;
-      water.children.forEach((drop,i)=>{
-        const f=(time*1.9+i/9)%1;
-        drop.position.set(.08*Math.sin(i*3),.08-.6*f*f,.18+.78*f);
-      });
-    },
-    dispose(){
-      group.removeFromParent();
-      group.traverse(o=>{
-        o.geometry?.dispose();
-        o.material?.map?.dispose();
-        o.material?.dispose();
-      });
-    },
-  };
-}
+const descriptions={
+  coffee:'Coffee with heart-shaped foam', tea:'Green tea', watering:'Watering can',
+  pages:'Open book', drawing:'Bonsai sketch', album:'Vinyl record',
+  curious:'Curious', joy:'Laughing', happy:'Delighted', sleep:'Sleepy', wink:'Winking',
+  idea:'Bright idea', love:'Love', star:'Great work', flower:'Blossom', bonsai:'Bonsai',
+  music:'Enjoying the music', sun:'Sunshine', lotus:'Lotus', dream:'Sweet dreams',
+  team:'Teammates', rainbow:'Rainbow',
+};
 
 // Each traveler owns their props, speech and clock. Reuse these across trips.
 function traveler(scene,canvas,screen,onVisit) {
@@ -93,6 +18,7 @@ function traveler(scene,canvas,screen,onVisit) {
     const bubble=document.createElement('span');
     bubble.className='thought';
     bubble.hidden=true;
+    bubble.append(document.createElement('img'));
     canvas.parentElement.append(bubble);
     return bubble;
   });
@@ -122,17 +48,25 @@ function traveler(scene,canvas,screen,onVisit) {
     assets??=props(scene);
     elapsed=0;
 
-    const label=monsters[people[trip.index].id].name+' · '+trip.title;
-    bubbles[0].setAttribute('aria-label',label);
+    for(const [i,index] of [trip.index,trip.partner].entries()) {
+      if(index<0) continue;
+      bubbles[i].dataset.speaker=monsters[people[index].id].name;
+      delete bubbles[i].firstElementChild.dataset.reaction;
+    }
   }
-  function say(i,seat,text) {
+  function say(i,seat,key) {
     const el=bubbles[i];
-    el.hidden=!text;
-    if(!text) return;
-    const [x,y]=screen(seat.x,seat.y+1.87,seat.z);
+    el.hidden=!reactions[key];
+    if(el.hidden) return;
+    const [x,y]=screen(seat.x,seat.y+(seat.meeting?1.51:2.07),seat.z);
     el.style.left=x+'px';
     el.style.top=y+'px';
-    if(el.textContent!==text) el.textContent=text;
+    const img=el.firstElementChild;
+    if(img.dataset.reaction!==key) {
+      img.dataset.reaction=key;
+      img.alt=el.dataset.speaker+' · '+trip.title+' · '+descriptions[key];
+      img.src=reactions[key];
+    }
   }
   return {
     reset,begin,
@@ -159,7 +93,7 @@ function traveler(scene,canvas,screen,onVisit) {
       if(elapsed>=trip.duration) {reset();return;}
       point=sampleTrip(trip,elapsed);
       visit(trip.rest && point.atStop);
-      assets.pose(point,trip.action,elapsed);
+      point.grips=assets.pose(point,trip.action,elapsed);
       const [x,y]=screen(point.x,point.y+.8,point.z);
       const [hx,hy]=screen(trip.home.x,trip.home.y+.8,trip.home.z);
       const hit=canvas.parentElement.querySelector('.seat[data-index="'+trip.index+'"]');

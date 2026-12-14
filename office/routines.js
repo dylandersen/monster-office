@@ -2,21 +2,21 @@ import {bounds, catalog, detail, local, seatsFor} from './layout.js';
 
 // The first two lines of a conversation belong to different speakers.
 export const routines = [
-  ['Coffee run','cart','☕','Ahh','coffee'],
-  ['Ask a question','desk','?','!','chat'],
-  ['Power nap','sofa','z','Zzz','sleep'],
-  ['Water the bonsai','grove','♧','♥','water'],
-  ['Pick a record','console','♫','♪','dance'],
-  ['Brainstorm','board','…','💡','idea'],
-  ['Borrow a book','shelf','…','📖','book'],
-  ['Tea break','cart','☕','♡','tea'],
-  ['Give a compliment','desk','★','♥','compliment'],
-  ['Smell the flowers','plant','♡','✿','sniff'],
-  ['Stretch break','rug','↟','✧','stretch'],
-  ['Check in with the team','meeting','…','✓','nod'],
-  ['Sketch the bonsai','grove','✎','★','sketch'],
-  ['Share a joke','desk','…','Ha!','laugh'],
-  ['Meditate','ottoman','○','◌','meditate'],
+  ['Coffee run','cart','coffee','happy','coffee'],
+  ['Ask a question','desk','curious','idea','chat'],
+  ['Power nap','sofa','sleep','dream','sleep'],
+  ['Water the bonsai','grove','watering','bonsai','water'],
+  ['Pick a record','console','album','music','dance'],
+  ['Brainstorm','board','curious','idea','idea'],
+  ['Borrow a book','shelf','pages','happy','book'],
+  ['Tea break','cart','tea','love','tea'],
+  ['Give a compliment','desk','star','love','compliment'],
+  ['Smell the flowers','plant','flower','love','sniff'],
+  ['Stretch break','rug','sun','rainbow','stretch'],
+  ['Check in with the team','meeting','team','star','nod'],
+  ['Sketch the bonsai','grove','bonsai','drawing','sketch'],
+  ['Share a joke','desk','wink','joy','laugh'],
+  ['Meditate','ottoman','lotus','sun','meditate'],
 ];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const facing=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
@@ -146,7 +146,7 @@ export function findSeat(items,people,nav,drop,id,reserved=new Set()) {
     const times=timing(points,false), travel=times.at(-1), hold=1.15;
     const destination={...points.at(-1),yaw:0};
     return {index,partner:-1,rest:false,restIndex:-1,home,points,times,travel,hold,destination,
-      title:'Finding a seat',action:'arrive',call:'…',duration:travel+hold};
+      title:'Finding a seat',action:'arrive',call:'curious',duration:travel+hold};
   }
 }
 
@@ -166,6 +166,9 @@ export function planTrip(items,people,nav,kind,options={}) {
     if((rest || type==='desk') && !target) continue;
     const [,w,d]=catalog[type];
     let goals=[local(obj,0,d/2+.76),local(obj,w/2+.76,0),local(obj,-w/2-.76,0)];
+    // Stand clear of the low branches so the mug or watering can stays in view.
+    if(type==='grove') goals=[goals[0],local(obj,w/2+.76,1.05),local(obj,-w/2-.76,1.05)];
+    if(action==='coffee') goals[0]=local(obj,-.85,d/2+.76);
     if(type==='desk') goals=[-1,1].map(sign=>local(obj,sign*1.82,-.54));
     if(rest) goals=approaches(obj,target);
     if(type==='rug') goals=[obj,...goals];
