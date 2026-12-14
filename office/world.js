@@ -1,3 +1,4 @@
+import { officeLife } from './life.js';
 import {
   Box3, Group, DepthTexture, DirectionalLight, HemisphereLight,
   Mesh, NearestFilter, OrthographicCamera, PCFShadowMap,
@@ -88,7 +89,7 @@ function backdrop(renderer, scene, camera, pickup) {
   };
 }
 
-export function createWorld(canvas, onProject, onError) {
+export function createWorld(canvas, onProject, onError, onVisit) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setClearColor(0,0);
   const scene = new Scene();
@@ -105,6 +106,7 @@ export function createWorld(canvas, onProject, onError) {
   let plan = [], seats = [], points = [], items, unit=1, halfSize=1;
   const loaded = new Map();
   const hands=createHands(scene);
+  const life=officeLife(scene,canvas,screen,onVisit);
 
   function schedule() {
     if (!disposed && !document.hidden && !request) request = requestAnimationFrame(tick);
@@ -197,6 +199,7 @@ export function createWorld(canvas, onProject, onError) {
   function place(actor,index,state) {
     actor.index=index;
     actor.state=state;
+    actor.routineState=state;
     actor.motion.configure({state, inline:true, seated:true, animated:!paused, spin:false,bounce:false,blink:false});
   }
   function load(id,small) {
@@ -222,6 +225,7 @@ export function createWorld(canvas, onProject, onError) {
     });
   }
   function populate(next,layout) {
+    life.populate(layout,next,plan);
     if (items!==layout) {
       items=layout;
       seats=seatsFor(items);
@@ -249,6 +253,7 @@ export function createWorld(canvas, onProject, onError) {
   // The lifted object uses the same camera, meshes and lights as the room.
   // Invalidate the cached room only on pickup/drop, never on pointer movement.
   function grab({obj,id,index},x,y) {
+    if(obj) life.reset();
     release();
     const move=carried={obj,id,index,x:0,z:0};
     if(obj) {
@@ -258,7 +263,7 @@ export function createWorld(canvas, onProject, onError) {
       move.clear=furnish(move.group,[{...obj,id:previewId,x:0,z:0}],false);
       if(obj.id) { rebuild=true; aim(); }
     } else if(id) {
-      const seat=seats[index];
+      const seat=life.location(index)??seats[index];
       move.seat=seat?{...seat,desk:false}:{x:0,z:0,y:.9,yaw:view.yaw};
       if(seat) {
         const start=ground(x,y);
@@ -318,19 +323,28 @@ export function createWorld(canvas, onProject, onError) {
     lastTime = now;
     elapsed += dt;
     if (cameraChanged) updateCamera();
+    life.tick(dt,plan,carried);
     hands.begin();
     if(carried)movingHands.begin();
     for (const actor of crew.values()) {
       let seat=seats[actor.index];
       const rider=carried?.obj?.id===seat.owner;
       const lifted=carried?.id===actor.id;
+      const moving=!!life.location(actor.index);
+      if(moving) {
+        actor.model.visible=true;
+      } else if(actor.wasMoving) level(actor);
+      actor.wasMoving=moving;
       if(!actor.model.visible && !lifted && !rider)continue;
       if(lifted || rider) {
         if(actor.model.parent!==pickup)pickup.add(actor.model);
         actor.model.visible=true;
         seat=lifted?carried.seat:{...seat,x:seat.x+carried.x,z:seat.z+carried.z};
       }
+      actor.model.rotation.set(0,0,0);
+      if(!lifted) seat=life.pose(actor,seat);
       seatActor(actor,seat,dt);
+      if(!lifted) life.animate(actor);
       if(seat.desk) (rider?movingHands:hands).add(actor,seat,elapsed+actor.index*.74);
     }
     hands.end();
@@ -360,7 +374,7 @@ export function createWorld(canvas, onProject, onError) {
       canvas.removeEventListener('webglcontextrestored', aim);
       for (const actor of crew.values()) actor.dispose();
       crew.clear();
-      room.dispose(); hands.dispose();
+      life.dispose(); room.dispose(); hands.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },
@@ -378,6 +392,9 @@ export function createWorld(canvas, onProject, onError) {
       aim();
     },
     ground,screen,
+    openFloor:life.floor,
+    findSeat(point,id){return life.seek(point,id,plan);},
+    arrive(trip){life.arrive(trip,plan);invalidate();},
     focus(point,magnification) {
       const center=new Vector3(point.x,point.y??1.2,point.z).applyMatrix4(camera.matrixWorldInverse);
       view.x+=center.x-(camera.left+camera.right)/2;

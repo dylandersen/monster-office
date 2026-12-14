@@ -117,9 +117,37 @@ For a look at the motion, [download Moss’s 60 fps turntable clip](preview/moss
 
 The loft starts with 12 monsters in 19 seats. Its expanded aisles give each group more space while keeping the furniture at its original scale. Eight workstations face the room, six chairs surround the meeting table, and two sofas and an ottoman provide five lounge seats. The [office editor](office/) runs separately from the React component and simulates each character’s activity.
 
+### Office breaks
+
+Up to three monsters take spontaneous breaks at once. Everyone in the room gets a turn, including teammates at the meeting table and on the sofas. The loft shuffles activities and favors monsters with fewer turns. It skips busy partners, reserved seats and blocked routes. Pause freezes the action.
+
+Drag a monster from the roster or a seat onto open floor in the 3D loft. When the hint says **Drop to find a seat**, release to let them look around, walk to a reachable seat and settle in. The room reserves their destination during the walk. If no new seat is available, a seated monster can return to its original spot.
+
+| Event | What happens |
+| --- | --- |
+| Coffee run | Pick up a mug, take a sip and carry it back. |
+| Ask a question | Visit a coworker. A question mark appears, then the coworker turns and answers. |
+| Power nap | Hop onto a free sofa cushion, close both eyes and snooze for a few seconds. |
+| Water the bonsai | Tip a cup over the pot and sprinkle the roots. |
+| Pick a record | Head to the turntable and dance to the beat. |
+| Brainstorm | Ponder the whiteboard and jump when an idea strikes. |
+| Borrow a book | Browse the shelf and bring back an open book. |
+| Tea break | Visit the tea service for a cup of green tea. |
+| Give a compliment | Send a star to a coworker and get a heart back. |
+| Smell the flowers | Lean in for a sniff by a floor plant. |
+| Stretch break | Go to a rug and stretch from side to side. |
+| Check in with the team | Exchange a nod with someone at the meeting table. |
+| Sketch the bonsai | Open a sketchbook and draw the tree. |
+| Share a joke | Visit a desk and bounce with laughter together. |
+| Meditate | Close both eyes and hover above the ottoman. |
+
+[Watch two Blender animation studies](preview/office-breaks.mp4) · [See the juniper up close](preview/bonsai.png)
+
+To preview a specific break first, add `?event=coffee`, `?event=chat`, `?event=sleep` or a URL-encoded event name to the office URL. The live 3D room animates each route from the current layout.
+
 ### Look around
 
-Start in **Whole office** or jump to a view such as **Workstations** or **Atrium**. Drag the floor to rotate. Scroll, pinch or use **−** and **+** to zoom from 65% to 800%. Above 100%, drag to pan and Shift-drag to rotate. **Fit room** restores the starting view. Select a seated monster and choose **Zoom to** for a close-up.
+Start in **Whole office** or jump to a view such as **Workstations** or **Bonsai**. Drag the floor to rotate. Scroll, pinch or use **−** and **+** to zoom from 65% to 800%. Above 100%, drag to pan and Shift-drag to rotate. **Fit room** restores the starting view. Select a seated monster and choose **Zoom to** for a close-up.
 
 ### Place the team
 

@@ -13,7 +13,7 @@ export const catalog = {
   desk:    ['Workstation',3.96,3.52,1.16,'oak'],
   sofa:    ['Sofa',5.48,2.78,1,'clay'],
   plant:   ['Floor plant',2,2,1.54,'ivory'],
-  grove:   ['Atrium tree',5.1,5.1,2.3,'walnut'],
+  grove:   ['Juniper bonsai',5.1,5.1,2.3,'walnut'],
   lamp:    ['Floor lamp',1.46,1.46,2.1,'ochre'],
   shelf:   ['Bookshelf',3.9,1.19,1.1,'walnut'],
   table:   ['Coffee table',2.65,1.64,.57,'oak'],

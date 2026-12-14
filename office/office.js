@@ -64,6 +64,21 @@ const cards = monsterList.map(m => {
   roster.append(card);
   return card;
 });
+// Temporary occupancy never enters layout history unless the user makes a move.
+const visits=new Map();
+function visitor(i) { return [...visits.values()].find(v=>v.seat===i); }
+function ownerIndex(i) { return visitor(i)?.home??i; }
+function visibleIndex(i) { return visits.get(i)?.seat??i; }
+function setVisit(index,next) {
+  if(next) visits.set(index,next);
+  else visits.delete(index);
+  if(next && destination===next.seat) {
+    destination=undefined;
+    message();
+  }
+  refresh();
+  positionInspector();
+}
 let targets=[], objects=[];
 function rebuildTargets(){
   $('targets').replaceChildren();
@@ -84,7 +99,7 @@ function rebuildTargets(){
   target.disabled = true;
   target.addEventListener('click', () => {
     if (selected) return assign(selected, i);
-    if (plan[i]) return showInspector(i);
+    if (plan[ownerIndex(i)]) return showInspector(ownerIndex(i));
     choose();
     destination = i;
     message('Pick a monster for ' + seat.name.toLowerCase());
@@ -136,18 +151,22 @@ function refresh() {
     const m = monsterList[i], index = plan.findIndex(v => v?.id === m.id);
     card.classList.toggle('placed', index!==-1);
     card.setAttribute('aria-pressed',String(selected === m.id));
-    card.title = index === -1 ? m.name : m.name + ' · ' + seats[index].name;
+    card.title = index === -1 ? m.name : m.name + ' · ' + seats[visibleIndex(index)].name;
     card.setAttribute('aria-label',card.title);
   });
   targets.forEach((target,i) => {
-    const seat = seats[i], item = plan[i];
-    const label = item ? monsters[item.id].name + ' · ' + item.state : seat.name;
+    const seat = seats[i], item = plan[ownerIndex(i)];
+    target.hidden=visits.has(i);
+    target.classList.toggle('on-break',!!visitor(i));
+    const activity = visitor(i) ? visitor(i).activity : item?.state;
+    const label = item ? monsters[item.id].name + ' · ' + activity : seat.name;
     target.setAttribute('aria-label',item ? seat.name + ', ' + label : seat.name + ', empty');
     target.classList.toggle('empty', !item);
     target.classList.remove('over');
-    const action = item && selected ? 'swap' : 'plus';
-    target.innerHTML = (!item || selected ? '<span>' + icon(action) + '</span>' : '') +
-      '<b>' + label + '</b>' + (item?'<em>'+item.state+'</em>':'');
+    const canChoose=selected && (!visitor(i) || plan.some(p=>p?.id===selected));
+    const action = item && canChoose ? 'swap' : 'plus';
+    target.innerHTML = (!item || canChoose ? '<span>' + icon(action) + '</span>' : '') +
+      '<b>' + label + '</b>' + (item?'<em>'+activity+'</em>':'');
     if (illustrated) {
       const place = document.createElement('div');
       place.className = seat.desk ? 'desk' : 'sofa';
@@ -172,11 +191,14 @@ function choose(id, focusSeat=false) {
   selected = id;
   message(id ? 'Choose a seat for ' + monsters[id].name : '');
   refresh();
-  if (focusSeat && targets.length) targets[Math.max(0,plan.findIndex(v => !v))].focus();
+  if (focusSeat && targets.length) targets[Math.max(0,plan.findIndex((v,i) => !v && !visitor(i)))].focus();
 }
 function commit(next,text,record=true) {
   if(record) { undo.push(room); if(undo.length>64)undo.shift(); redo.length=0; }
   const changed=items!==next.items;
+  for(const [i,v] of visits) {
+    if(changed || next.people[i]!==plan[i] || next.people[v.seat]) visits.delete(i);
+  }
   room=next;
   items=room.items;
   plan=room.people;
@@ -207,9 +229,21 @@ function occupant(id,i) {
 }
 function assign(id,to) {
   const from = plan.findIndex(v => v?.id === id);
-  if (to === from) return choose();
-  const next = plan.slice(), previous = plan[to];
-  if (from !== -1) next[from] = previous && occupant(previous.id,from);
+  if (visits.has(to) || ownerIndex(to)===from) return choose();
+  if (visitor(to) && from===-1) {
+    choose();
+    return message('Seat occupied · Swap with a seated monster');
+  }
+  const next=plan.slice();
+  let source=from;
+  for(const visit of visits.values()) {
+    if(to!==visit.seat && from!==visit.home) continue;
+    next[visit.seat]=next[visit.home];
+    next[visit.home]=null;
+    source=visibleIndex(from);
+  }
+  const previous=next[to];
+  if (source !== -1) next[source] = previous && occupant(previous.id,source);
   next[to] = occupant(id,to);
   const name = monsters[id].name;
   save(next, previous && from !== -1 ? name+' swapped with '+monsters[previous.id].name :
@@ -222,8 +256,10 @@ function remove(i) {
 }
 function positionInspector() {
   if (inspect == null) return;
-  if(!positions[inspect])return;
-  const {x,y,unit}=positions[inspect];
+  const location=visibleIndex(inspect);
+  if(!positions[location])return;
+  $('where').textContent=seats[location].name;
+  const {x,y,unit}=positions[location];
   const outside = x+unit+275 > viewport.clientWidth;
   const left = outside ? x-unit-260 : x+unit;
   inspector.style.left = Math.max(8,Math.min(left, viewport.clientWidth-268))+'px';
@@ -249,7 +285,7 @@ inspector.addEventListener('click',event => {
   save(next);
   showInspector(i);
 });
-$('close').onclick=() => { targets[inspect]?.focus(); choose(); };
+$('close').onclick=() => { targets[visibleIndex(inspect)]?.focus(); choose(); };
 $('move').onclick=() => choose(plan[inspect].id,true);
 $('remove').onclick=() => remove(inspect);
 $('undo').onclick=() => { if(undo.length){redo.push(room);commit(undo.pop(),'Change undone',false);} };
@@ -265,7 +301,7 @@ $('team').onchange=e=>{
   fitRoom();
 };
 $('look').onclick=()=>{
-  const seat=seats[inspect];
+  const seat=seats[visibleIndex(inspect)];
   choose();
   world?.focus({...seat,y:seat.y+.54},5);
 };
@@ -381,11 +417,29 @@ function project(points,scale,projectPoint,pixels) {
   $('in').disabled=scale>=8;
 }
 
+function openFloor(x,y) {
+  const point=world && floor(x,y);
+  return point && world.openFloor(point);
+}
+function walkIn(id,point) {
+  const trip=world.findSeat(point,id);
+  if(!trip) {
+    choose();
+    return message('No open seat reachable from here');
+  }
+  const next=plan.slice(), from=plan.findIndex(p=>p?.id===id);
+  if(from>=0) next[from]=null;
+  next[trip.index]=occupant(id,trip.index);
+  save(next,monsters[id].name+' · '+(paused?'Resume to walk to a seat':'Finding a seat'));
+  world.arrive(trip);
+}
+
 function nearest(x,y) {
   const rect = viewport.getBoundingClientRect();
   if (x<rect.left || x>rect.right || y<rect.top || y>rect.bottom) return;
   let index, best=1;
   positions.forEach((pt,i) => {
+    if(visits.has(i)) return;
     // Both the character and its desktop are valid drop surfaces.
     const distance = Math.min(Math.hypot(x-rect.left-pt.x,y-rect.top-pt.y),
       Math.hypot(x-rect.left-pt.dx,y-rect.top-pt.dy)) / Math.max(24,pt.unit*1.35);
@@ -400,7 +454,7 @@ function switchTab(value) {
   document.body.classList.toggle('editing',editing);
   $('monsters').setAttribute('aria-pressed',String(!editing));
   $('items').setAttribute('aria-pressed',String(editing));
-  $('tip').textContent=editing?'Drag onto the floor, or click to add nearby.':'Drag a monster to a seat, or click to place.';
+  $('tip').textContent=editing?'Drag onto the floor, or click to add nearby.':illustrated?'Drag a monster to a seat, or click to place.':'Drop on a seat or open floor, or click to place.';
   $('find').placeholder=editing?'Find an item':'Find a monster';
   $('find').setAttribute('aria-label',editing?'Find an item':'Find a monster by name or habitat');
   $('find').value='';
@@ -541,7 +595,7 @@ document.addEventListener('pointerdown',e=>{
     return;
   }
   const index=seat?Number(seat.dataset.index):undefined;
-  const id=card?.dataset.id ?? plan[index]?.id;
+  const id=card?.dataset.id ?? plan[ownerIndex(index)]?.id;
   drag={x:e.clientX,y:e.clientY,pointer:e.pointerId,source:card||seat||viewport,id,index};
 });
 document.addEventListener('pointermove',e=>{
@@ -588,10 +642,12 @@ document.addEventListener('pointermove',e=>{
     const index=nearest(x,y);
     targets.forEach((el,i)=>el.classList.toggle('over',i===index));
     if (index!=null) {
-      const target=plan[index];
-      const action=target && target.id!==drag.id ? (plan.some(v=>v?.id===drag.id)?'Swap with ':'Replace ')+monsters[target.id].name : seats[index].name;
-      message(action);
-    } else message(drag.index!=null?'Drop on the roster to remove':'Drop on a desk or sofa');
+      const target=plan[ownerIndex(index)];
+      const action=target && target.id!==drag.id ? (plan.some(v=>v?.id===drag.id)?'Swap with ':'Replace ')+monsters[target.id].name : seats[visibleIndex(index)].name;
+      message(visitor(index) && !plan.some(p=>p?.id===drag.id)
+        ? 'Seat occupied · Swap with a seated monster' : action);
+    } else if(openFloor(x,y)) message('Drop to find a seat');
+    else message(drag.index!=null?'Drop on the roster to remove':'Drop on an open floor or seat');
   } else if (zoom>1 && !e.shiftKey) world?.pan(dx,dy);
   else world?.turn(-dx*.005,dy*.004);
   drag.x=x;
@@ -624,7 +680,9 @@ function end(e, cancelled=false, keepTouches=false) {
     if (id) {
       const dest=nearest(e.clientX,e.clientY);
       if (dest!=null) return assign(id,dest);
-      if (index!=null && document.elementFromPoint(e.clientX,e.clientY)?.closest('aside')) return remove(index);
+      const point=openFloor(e.clientX,e.clientY);
+      if(point) return walkIn(id,point);
+      if (index!=null && document.elementFromPoint(e.clientX,e.clientY)?.closest('aside')) return remove(ownerIndex(index));
     }
   }
   choose();
@@ -689,7 +747,7 @@ async function openRoom() {
   try {
     const { createWorld } = await import('./world.js');
     if (illustrated) return;
-    world = createWorld($('scene'),project,showIllustrations);
+    world = createWorld($('scene'),project,showIllustrations,setVisit);
     world.pause(paused);
     world.populate(plan,items);
     world.resize();

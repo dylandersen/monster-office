@@ -358,3 +358,17 @@ body.focus:not(.choosing) .seat.empty:not(:hover,:focus-visible) span { display:
 
 .dragging .object { outline:none; background:none; box-shadow:none; }
 .dragging .seat:not(.over) span {opacity:.45}
+
+.thought {
+  position:absolute; z-index:21000; transform:translate(-50%,-100%); pointer-events:none;
+  min-width:35px; padding:6px 11px; border:1px solid #55382120; border-radius:18px;
+  background:#fffef7; color:#204535; text-align:center; font:800 19px/1.15 var(--display);
+  filter:drop-shadow(0 3px 4px #3a281938);
+}
+.thought::after, .seat :is(b,em)::after {
+  content:''; position:absolute; bottom:-6px; left:43%; width:12px; height:9px;
+  background:inherit; clip-path:polygon(0 0,100% 0,20% 100%);
+}
+
+/* The routine balloon owns the space above a visitor. */
+.labels .seat.away em, .labels .seat.on-break em { display:none; }

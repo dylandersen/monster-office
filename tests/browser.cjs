@@ -187,6 +187,68 @@ async function checkOffice(page) {
   console.log('Office drag, swap, activities, save, move, remove, undo, keyboard and camera checks passed');
 }
 
+async function checkBreak(page,event) {
+  await page.goto(base+'office/?event='+event);
+  const visitor=page.locator('.seat.on-break').filter({hasText:event==='sleep'?'sleeping':'meditating'});
+  await visitor.waitFor({timeout:60000});
+  await page.click('#pause');
+  const home=page.locator('.seat.away[data-routine="'+event+'"]');
+  const seat=i=>page.locator('.seat[data-index="'+i+'"]');
+  const original=seat(await home.getAttribute('data-index'));
+  const cushion=seat(await visitor.getAttribute('data-index'));
+  const name=(await original.locator('b').textContent()).split(' · ')[0];
+  assert.ok(await original.isHidden());
+  assert.equal(await cushion.locator('span').count(),0);
+  assert.equal(await cushion.locator('b').textContent(),name+' · '+(event==='sleep'?'sleeping':'meditating'));
+  const pip=page.locator('.pick[data-id="pip"]');
+  await pip.dragTo(cushion);
+  await pip.click();
+  await cushion.click();
+  assert.ok(await visitor.isVisible());
+  assert.equal(await page.locator('.pick.placed').count(),12);
+  if(event==='sleep') {
+    const source=page.locator('.seat:not(.away):not(.empty)[aria-label^="Desk"]').first();
+    const desk=seat(await source.getAttribute('data-index'));
+    const other=(await desk.locator('b').textContent()).split(' · ')[0];
+    await desk.dragTo(cushion);
+    assert.ok((await cushion.getAttribute('aria-label')).includes(other));
+    assert.equal(await desk.locator('b').textContent(),name+' · working');
+    assert.match(await original.getAttribute('aria-label'),/empty/);
+    await page.click('#undo');
+    await page.click('#pause');
+  } else {
+    await page.click('#pause');
+    await home.waitFor({state:'detached',timeout:60000});
+  }
+  assert.ok(await cushion.locator('span').isVisible());
+  assert.ok(await original.isVisible());
+  assert.equal(await page.locator('.pick.placed').count(),12);
+  console.log(event+' temporary occupancy passed');
+}
+
+async function checkFloor(page) {
+  await page.goto(base+'office/');
+  await page.locator('#loading').waitFor({state:'hidden'});
+  const box=await page.locator('#viewport').boundingBox();
+  for(const name of ['Pip','Moss']) {
+    const source=page.locator(name==='Pip'?'.pick[data-id=pip]':'.seat[data-index="0"]');
+    const r=await source.boundingBox();
+    await page.mouse.move(r.x+r.width/2,r.y+r.height/2);
+    await page.mouse.down();
+    for(let x=.61;x<.9;x+=.03) {
+      await page.mouse.move(box.x+x*box.width,box.y+.75*box.height,{steps:4});
+      if((await page.locator('#hint').textContent()).includes('find a seat')) break;
+    }
+    await page.mouse.up();
+    const walking=page.locator('.seat[data-routine="arrive"]').filter({hasText:name});
+    await walking.waitFor({timeout:5000});
+    await walking.waitFor({state:'detached',timeout:60000});
+    assert.equal(await page.locator('.pick.placed').count(),13);
+  }
+  await page.waitForFunction(()=>document.querySelectorAll('.seat.away').length===3,null,{timeout:60000});
+  console.log('Floor drops from roster and seats, automatic seating and simultaneous trips passed');
+}
+
 async function main() {
   const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
   try {
@@ -194,6 +256,10 @@ async function main() {
     const page = await browser.newPage({viewport:{width:1440,height:900}});
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{ if (m.type()==='error') errors.push(m.text()); });
+    await checkBreak(page,'sleep');
+    await checkBreak(page,'meditate');
+    await checkFloor(page);
+    await page.evaluate(()=>localStorage.clear());
     await checkOffice(page);
     await checkRipple(page);
     await checkResolution(page);

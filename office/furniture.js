@@ -1,3 +1,4 @@
+import { bonsai } from './bonsai.js';
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, InstancedMesh, MeshBasicMaterial,
   MeshLambertMaterial, Object3D, PlaneGeometry, RoundedBoxGeometry,
@@ -432,36 +433,19 @@ export function furnish(scene, items, architecture=true) {
   }
   const makers = {
     grove(p,c) {
-      // A reading bench wraps a small ficus. The canopy is trained above eye level.
-      shadow(p,0,.016,0,7,6.8);
-      drum(p,pine,0,.345,0,4.16,.628);
-      drum(p,c,0,.686,0,4.39,.147);
-      for(let j=0;j<48;j++){
-        const stave=at(p,0,0,0,j*Math.PI/24);
-        box(stave,c,0,.36,2.064,.21,.552,.088,.03);
+      shadow(p,0,.016,0,6.1,5.7);
+      for(const x of [-1,1]) for(const z of [-1,1]) box(p,c,x*1.12,.18,z*.69,.43,.36,.38,.07);
+      box(p,c,0,.39,0,3.62,.27,2.54,.12);
+      box(p,brass,0,.54,0,3.48,.052,2.43);
+      box(p,pine,0,.804,0,3.35,.54,2.31,.18);
+      box(p,jade,0,1.03,0,3.59,.16,2.55,.078);
+      box(p,0x43362a,0,1.084,0,3.34,.094,2.3,.05);
+      for(let j=0;j<105;j++) {
+        const a=j*2.4, r=Math.sqrt((j+.5)/105);
+        ball(p,[0x517233,0x708e43,0x81994c,0x425c2c][j%4],1.42*r*Math.cos(a),1.121,
+          .94*r*Math.sin(a),.32+.14*Math.sin(j),.09+.06*(j%3),.32);
       }
-      drum(p,cream,0,.867,0,3.04,.432);
-      drum(p,brass,0,1.048,0,3.069,.091);
-      drum(p,0x455544,0,1.1,0,2.84,.059);
-      for(let j=0;j<22;j++){
-        const branch=at(p,0,1.09,0,j*2.4);
-        ball(branch,[mint,leaf,jade][j%3],0,.141,1.061,.59,.45+(j%4)*.09,.69);
-      }
-      pole(p,cocoa,[0,.85,0],[.165,2.99,.15],.427);
-      for(let j=0;j<8;j++) {
-        const arm=at(p,0,2.25,0,j*2.4);
-        const r=1.06+.43*(j%3)/2, h=1.51+.25*(j%3);
-        pole(arm,cocoa,[0,0,0],[0,h*.6,r*.38],.217);
-        pole(arm,cocoa,[0,h*.56,r*.35],[0,h,r],.119);
-        for(let k=0;k<3;k++) {
-          const crown=at(arm,.644*(k-1),h+k*.27,r-.26*k);
-          ball(crown,[0x44835a,0x739851,0x9aad5c,0x406f50][(j+k)%4],0,0,0,1.36,1.17,1.56);
-          if((k+j)%3===0)for(let a=0;a<3;a++){
-            const sprig=at(crown,0,.305,.39,a*2.1);
-            custom(sprig,'frond',a===1?0x81a043:0x9db866,0,0,0,.83,.48,.45).rotation.x=.45;
-          }
-        }
-      }
+      for(const {geometry,color} of bonsai()) shape(p,geometry,color,0,0,0,1,1,1);
     },
 
     desk, sofa, meeting,board:whiteboard, shelf:library, cart:coffeeBar, console:recordPlayer,
