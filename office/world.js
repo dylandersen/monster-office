@@ -2,7 +2,7 @@ import { officeLife } from './life.js';
 import {
   Box3, Group, DepthTexture, DirectionalLight, HemisphereLight,
   Mesh, NearestFilter, OrthographicCamera, PCFShadowMap,
-  PlaneGeometry, Scene, ShaderMaterial, Vector3, WebGLRenderer, WebGLRenderTarget,
+  PlaneGeometry, Raycaster, Scene, ShaderMaterial, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from '../3d/vendor/stage-runtime.js';
 import { createActor } from '../3d/clay.js';
 import { createHands } from './hands.js';
@@ -23,7 +23,7 @@ function backdrop(renderer, scene, camera, pickup) {
   sun.position.set(-11, 21, 9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048,2048);
-  Object.assign(sun.shadow.camera, { left: -27, right: 27, bottom: -27, top: 27, near: .1, far: 64 });
+  Object.assign(sun.shadow.camera, { left: -39, right: 39, bottom: -39, top: 39, near: .1, far: 64 });
   sun.shadow.normalBias = .02;
   sun.shadow.bias = -.00024;
   sun.shadow.radius = 9;
@@ -79,6 +79,15 @@ function backdrop(renderer, scene, camera, pickup) {
   }
   return {
     capture,
+    pick(ray) {
+      // Instanced meshes keep the original furniture ID on each occurrence.
+      // Ignore transparent contact shadows and the fixed architectural shell.
+      const hits=ray.intersectObjects(room.children.filter(m=>m.isInstancedMesh && !m.material.transparent),false);
+      for(const hit of hits) {
+        const owner=hit.object.userData.owners[hit.instanceId];
+        if(owner) return owner;
+      }
+    },
     setLayout(items) {
       clear?.();
       clear=furnish(room,items);
@@ -96,7 +105,8 @@ export function createWorld(canvas, onProject, onError, onVisit) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setClearColor(0,0);
   const scene = new Scene();
-  const camera = new OrthographicCamera(-9,9,7,-7,.1,80);
+  const camera = new OrthographicCamera(-9,9,7,-7,.1,105);
+  const ray=new Raycaster();
   const pickup=new Scene();
   pickup.name='Drag preview';
   const room = backdrop(renderer,scene,camera,pickup);
@@ -104,6 +114,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
   let carried, rebuild=false;
   const crew = new Map();
   const view = {...home};
+  const framingCenter=new Vector3();
   let width, height, paused, lastTime = 0, elapsed = 0, request = 0;
   let dirty = true, cameraChanged = true, disposed = false;
   let plan = [], seats = [], points = [], items, unit=1, halfSize=1;
@@ -126,7 +137,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
     const { yaw, pitch, zoom, x, y } = view;
     const aspect = width / height;
     camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
-    camera.position.multiplyScalar(42);
+    camera.position.multiplyScalar(52);
     camera.lookAt(0,0,0);
     camera.updateMatrixWorld();
     // Fit the actual cutaway silhouette instead of the bounding box of a closed room.
@@ -136,7 +147,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       extents.expandByPoint(new Vector3(x*floorScale,-.88,edge*floorScale).applyMatrix4(camera.matrixWorldInverse));
       if (z<0 || x<0) extents.expandByPoint(new Vector3(x*floorScale,x>18?4.2:6.76,(z<0?edge:7.1)*floorScale).applyMatrix4(camera.matrixWorldInverse));
     }
-    const center = extents.getCenter(new Vector3());
+    const center = extents.getCenter(framingCenter);
     const size = extents.getSize(new Vector3());
     halfSize = Math.max(size.x/aspect, size.y)*.522;
     const h = halfSize / zoom;
@@ -229,9 +240,9 @@ export function createWorld(canvas, onProject, onError, onVisit) {
   }
   function populate(next,layout) {
     life.populate(layout,next,plan);
-    if (items!==layout) {
+    if (items!==layout || plan.some(p=>p?.spot) || next.some(p=>p?.spot)) {
       items=layout;
-      seats=seatsFor(items);
+      seats=seatsFor(items,next);
       rebuild=true;
       cameraChanged=true;
     }
@@ -395,28 +406,32 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       aim();
     },
     ground,screen,
-    openFloor:life.floor,
+    pick(x,y) {
+      ray.setFromCamera({x:2*x/width-1,y:1-2*y/height},camera);
+      return room.pick(ray);
+    },
+
     findSeat(point,id){return life.seek(point,id,plan);},
     arrive(trip){life.arrive(trip,plan);invalidate();},
     focus(point,magnification) {
       const center=new Vector3(point.x,point.y??1.2,point.z).applyMatrix4(camera.matrixWorldInverse);
-      view.x+=center.x-(camera.left+camera.right)/2;
-      view.y+=center.y-(camera.top+camera.bottom)/2;
+      view.x=center.x-framingCenter.x;
+      view.y=center.y-framingCenter.y;
       view.zoom=clamp(magnification,.65,8);
       aim();
     },
     zoom(factor,px=width/2,py=height/2) {
       const next=clamp(view.zoom*factor,.65,8);
       const delta=2*halfSize*(1/view.zoom-1/next)/height;
-      view.x=clamp(view.x+(px-width/2)*delta,-24,24);
-      view.y=clamp(view.y-(py-height/2)*delta,-24,24);
+      view.x=clamp(view.x+(px-width/2)*delta,-40,40);
+      view.y=clamp(view.y-(py-height/2)*delta,-40,40);
       view.zoom=next;
       if(next<=1) view.x=view.y=0;
       aim();
     },
     pan(dx,dy) {
-      view.x=clamp(view.x-dx/unit,-24,24);
-      view.y=clamp(view.y+dy/unit,-24,24);
+      view.x=clamp(view.x-dx/unit,-40,40);
+      view.y=clamp(view.y+dy/unit,-40,40);
       aim();
     },
   };

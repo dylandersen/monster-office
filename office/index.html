@@ -7,13 +7,13 @@
   <title>The office · Monster Office</title>
   <link rel="icon" href="../favicon.png">
   <link rel="stylesheet" href="../styles.css?v=0.3.0">
-  <link rel="stylesheet" href="./office.css?v=9">
+  <link rel="stylesheet" href="./office.css?v=11">
   <!-- Pin shared dependencies too. A new entry URL alone still reuses an
        older Studio renderer with an incompatible set of named exports. -->
   <script type="importmap">
   {
     "imports": {
-      "../3d/vendor/stage-runtime.js": "../3d/vendor/stage-runtime.js?v=0.3.0",
+      "../3d/vendor/stage-runtime.js": "../3d/vendor/stage-runtime.js?v=0.3.0-pick",
       "../avatar/index.js": "../avatar/index.js?v=0.3.0",
       "../avatar/element.js": "../avatar/element.js?v=0.3.0",
       "../avatar/monsters.js": "../avatar/monsters.js?v=0.3.0",
@@ -25,15 +25,18 @@
       "./hands-data.js": "./hands-data.js?v=6",
       "./fittings.js": "./fittings.js?v=6",
       "./thumbnails.js": "./thumbnails.js?v=6",
-      "./seating.js": "./seating.js?v=6",
-      "./layout.js": "./layout.js?v=6",
-      "./routines.js": "./routines.js?v=9",
+      "./headphones.js": "./headphones.js?v=11",
+      "./seating.js": "./seating.js?v=11",
+      "./picker.js": "./picker.js?v=11",
+      "./layout.js": "./layout.js?v=11",
+      "./drop.js": "./drop.js?v=11",
+      "./routines.js": "./routines.js?v=11",
       "./reactions.js": "./reactions.js?v=9",
-      "./props.js": "./props.js?v=9",
+      "./props.js": "./props.js?v=11",
       "./props-data.js": "./props-data.js?v=9",
-      "./life.js": "./life.js?v=9",
-      "./world.js": "./world.js?v=9",
-      "./furniture.js": "./furniture.js?v=6"
+      "./life.js": "./life.js?v=11",
+      "./world.js": "./world.js?v=11",
+      "./furniture.js": "./furniture.js?v=11"
     }
   }
   </script>
@@ -133,7 +136,7 @@
           <button id="monsters" aria-pressed="true">Monsters</button>
           <button id="items" aria-pressed="false">Items</button>
         </div>
-        <p id="tip">Drop on a seat or open floor, or click to place.</p>
+        <p id="tip">Drag monsters or furniture directly in the office.</p>
         <label class="search"><span data-icon="search"></span><input id="find" type="search" placeholder="Find a monster" aria-label="Search monsters by name or habitat"></label>
       </div>
       <div id="roster" tabindex="-1"></div>
@@ -166,7 +169,7 @@
       link.hidden = false;
     }
     const timeout = setTimeout(() => unavailable(new Error('Office scripts timed out')), 12000);
-    import('./office.js?v=9').catch(unavailable).finally(() => clearTimeout(timeout));
+    import('./office.js?v=11').catch(unavailable).finally(() => clearTimeout(timeout));
   </script>
 </body>
 </html>

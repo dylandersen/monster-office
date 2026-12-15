@@ -1,6 +1,6 @@
 import { props } from './props.js';
 import { reactions } from './reactions.js';
-import { navigation, planTrip, sampleTrip, routines, shuffle, floorCell, findSeat } from './routines.js';
+import { navigation, planTrip, sampleTrip, routines, shuffle, planDrop } from './routines.js';
 import { monsters } from '../avatar/monsters.js';
 
 const descriptions={
@@ -93,7 +93,7 @@ function traveler(scene,canvas,screen,onVisit) {
       if(elapsed>=trip.duration) {reset();return;}
       point=sampleTrip(trip,elapsed);
       visit(trip.rest && point.atStop);
-      point.grips=assets.pose(point,trip.action,elapsed);
+      point.grips=assets.pose(point,trip.action,elapsed,trip.flair);
       const [x,y]=screen(point.x,point.y+.8,point.z);
       const [hx,hy]=screen(trip.home.x,trip.home.y+.8,trip.home.z);
       const hit=canvas.parentElement.querySelector('.seat[data-index="'+trip.index+'"]');
@@ -128,12 +128,41 @@ function traveler(scene,canvas,screen,onVisit) {
       const {action,hold}=trip;
       const t=point.phase;
       const model=actor.model;
+      if(guest && point.falling) {
+        model.rotation.z=point.roll;
+        model.scale.y*=1-point.squash;
+        model.scale.x*=1+point.squash*.55;
+        return;
+      }
       if(!point.atStop) {
         if(guest) model.rotation.z=Math.sin(elapsed*8.9)*.092;
         return;
       }
       const weight=Math.min(1,t*2,(hold-t)*2);
-      if(trip.partner>=0) {
+      const direction=trip.flair<.5?-1:1;
+      if(action==='mirror') {
+        const beat=Math.sin((t-(guest?0:.43))*5);
+        model.rotation.z=direction*weight*beat*(guest?.39:-.32);
+        model.scale.y*=1+weight*.09*beat;
+      } else if(action==='hiccup') {
+        const pulse=Math.max(0,Math.sin((t-.4)*(5+trip.flair)))**5;
+        model.position.y+=weight*.56*pulse;
+        model.rotation.x=-weight*.36*pulse;
+        model.scale.y*=1+weight*.19*pulse;
+      } else if(action==='spin') {
+        const f=Math.max(0,Math.min(1,(t-.85)/2.25));
+        model.rotation.y+=direction*2*Math.PI*(trip.flair>.65?3:2)*f*f*(3-2*f);
+        model.rotation.z=weight*.26*Math.sin(t*10);
+        model.position.y+=Math.sin(f*Math.PI)*.47;
+      } else if(action==='sneeze') {
+        const h=Math.max(0,1-Math.abs(t-1.9)/.32);
+        model.rotation.x=weight*(t<1.6?-.33:.52*h);
+        model.position.y+=.34*h;
+        actor.body.material.uniforms.opening.value.multiplyScalar(1-h);
+      } else if(action==='juggle') {
+        model.rotation.z=weight*.13*Math.sin(t*7);
+        model.rotation.x=-weight*.21;
+      } else if(trip.partner>=0) {
         const speaking=guest?t<1.85:t>1.95;
         model.rotation.x=weight*Math.sin(t*(speaking?10:4))*(speaking?.13:.065);
         if(action==='compliment' && t>1.85) model.rotation.z=weight*Math.sin((t-1.85)*3)*.16;
@@ -188,7 +217,7 @@ export function officeLife(scene,canvas,screen,onVisit) {
     const trips=moving.map(s=>s.trip);
     const busy=new Set(trips.flatMap(t=>[t.index,t.partner]));
     const targets=new Set(trips.map(t=>t.targetId));
-    const available=people.map((p,i)=>p && !busy.has(i)?i:-1).filter(i=>i>=0);
+    const available=people.map((p,i)=>p && !p.spot && !busy.has(i)?i:-1).filter(i=>i>=0);
     // Reshuffle every round so a fair rotation never becomes a fixed order.
     const count=i=>turns.get(people[i].id)??0;
     shuffle(available).sort((a,b)=>count(a)-count(b));
@@ -213,13 +242,13 @@ export function officeLife(scene,canvas,screen,onVisit) {
     populate(items,people,previous) {
       for(const slot of active()) {
         const {index,partner,restIndex}=slot.trip;
-        if(layout!==items || people[index]!==previous[index] ||
+        if(layout!==items || people.some(p=>p?.spot) || previous.some(p=>p?.spot) || people[index]!==previous[index] ||
           people[partner]!==previous[partner] || people[restIndex]) slot.reset();
       }
       if(layout!==items) {layout=items;nav=navigation(items);}
     },
-    floor(point){return nav && floorCell(nav,point);},
-    seek(point,id,people){return findSeat(layout,people,nav,point,id,reserved());},
+
+    seek(point,id,people){return planDrop(layout,people,nav,point,id,reserved());},
     arrive(trip,people) {
       for(const slot of active()) if([slot.trip.index,slot.trip.partner].includes(trip.index)) slot.reset();
       start(trip,people);

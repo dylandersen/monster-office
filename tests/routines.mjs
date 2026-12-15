@@ -6,7 +6,7 @@ const {items,people}=starter();
 const nav=navigation(items);
 const seats=seatsFor(items);
 const original=JSON.stringify({items,people});
-assert.equal(routines.length,15);
+assert.equal(routines.length,20);
 for(const [kind,[name,type]] of routines.entries()) {
   const trip=planTrip(items,people,nav,kind);
   assert.ok(trip,name);
@@ -32,10 +32,15 @@ assert.equal(planTrip(items,[],nav,0),undefined);
 assert.equal(planTrip(items,people.map(p=>p??{state:'idle'}),nav,2),undefined);
 const bare=items.filter(o=>o.type!=='cart');
 assert.equal(planTrip(bare,people,navigation(bare),0),undefined);
-console.log('15 routines passed, including return to seat and missing destinations');
+console.log('20 routines passed, including return to seat and missing destinations');
 
 for(const [i,p] of people.entries()) {
-  if(p) assert.equal(planTrip(items,people,nav,0,{order:[i]})?.index,i,p.id+' can leave their seat');
+  const trip=planTrip(items,people,nav,0,{order:[i]});
+  assert.equal(trip?.index,i,seats[i].name+' has a clear exit');
+  for(let t=trip.times[1];t<trip.travel;t+=.02) {
+    const {x,z}=sampleTrip(trip,t);
+    assert.ok(!nav.blocked(x,z),seats[i].name+' clipped furniture at '+x+','+z);
+  }
 }
 const floor={x:9.6,z:6.4};
 const arrival=findSeat(items,people,nav,floor,'pip');

@@ -118,6 +118,20 @@ for (const small of [true, false]) for (const {id} of monsterList) {
       }
     }
   }
+  // The headset follows the same animated transform across activity changes.
+  let headset;
+  for (const state of ['listening', 'working', 'listening']) {
+    actor.state = state;
+    actor.motion.configure({state, inline:true, seated:true, animated:true});
+    seatActor(actor, checks[0].seat, 1/60);
+    headset ??= actor.headset;
+    assert.equal(actor.headset, headset);
+    assert.equal(headset.parent, actor.body.parent);
+    assert.equal(headset.visible, state === 'listening');
+    headset.geometry.computeBoundingSphere();
+    const {radius} = headset.geometry.boundingSphere;
+    assert.ok(Number.isFinite(radius) && radius > 0, id);
+  }
   actor.dispose();
 }
 dispose();

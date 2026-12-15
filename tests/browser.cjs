@@ -202,6 +202,9 @@ async function checkBreak(page,event) {
   assert.equal(await cushion.locator('b').textContent(),name+' · '+(event==='sleep'?'sleeping':'meditating'));
   const pip=page.locator('.pick[data-id="pip"]');
   await pip.dragTo(cushion);
+  assert.ok(await visitor.isVisible());
+  assert.equal(await page.locator('.pick.placed').count(),13);
+  await page.click('#undo');
   await pip.click();
   await cushion.click();
   assert.ok(await visitor.isVisible());
@@ -224,6 +227,38 @@ async function checkBreak(page,event) {
   assert.ok(await original.isVisible());
   assert.equal(await page.locator('.pick.placed').count(),12);
   console.log(event+' temporary occupancy passed');
+}
+
+async function checkDirectDrag(page) {
+  await page.goto(base+'office/');
+  await page.locator('#loading').waitFor({state:'hidden'});
+  await page.click('#pause');
+  const rect=await page.locator('#viewport').boundingBox();
+  const center={x:rect.width/2,y:rect.height/2};
+  const x=rect.x+center.x, y=rect.y+center.y;
+  await page.selectOption('#tour','grove');
+  await page.waitForFunction(()=>document.querySelector('#scale').textContent==='415%');
+  await page.mouse.click(x,y);
+  assert.equal(await page.locator('#object-title').textContent(),'Juniper bonsai');
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+40,y-20,{steps:5});
+  await page.mouse.up();
+  assert.equal(await page.locator('#monsters').getAttribute('aria-pressed'),'true');
+  const room=await page.evaluate(()=>JSON.parse(localStorage.getItem('monster-office.room.v5')));
+  assert.notEqual(room.items.find(i=>i.type==='grove').x,14.135);
+  await page.click('#undo');
+  await page.selectOption('#tour','meeting');
+  await page.waitForFunction(()=>document.querySelector('.seat[data-index="12"]').getBoundingClientRect().left>0);
+  await page.locator('.pick[data-id="pip"]').dragTo(page.locator('#viewport'),{targetPosition:center});
+  const arrival=page.locator('.seat[data-routine="arrive"]').filter({hasText:'Pip'});
+  await arrival.waitFor();
+  assert.equal(await page.locator('.pick.placed').count(),13);
+  assert.match(await page.locator('.seat[data-index="12"]').getAttribute('aria-label'),/Pebble/);
+  await page.click('#pause');
+  await arrival.waitFor({state:'detached',timeout:60000});
+  assert.ok(await page.locator('.pick[data-id="pip"].placed').count());
+  console.log('Direct furniture selection, drag and occupied meeting table landing passed');
 }
 
 async function checkFloor(page) {
@@ -258,6 +293,8 @@ async function main() {
     page.on('console',m=>{ if (m.type()==='error') errors.push(m.text()); });
     await checkBreak(page,'sleep');
     await checkBreak(page,'meditate');
+    await checkDirectDrag(page);
+    await page.evaluate(()=>localStorage.clear());
     await checkFloor(page);
     await page.evaluate(()=>localStorage.clear());
     await checkOffice(page);

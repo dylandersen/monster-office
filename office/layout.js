@@ -1,12 +1,14 @@
 // One unit grid in world space. Each footprint encloses the entire assembly
 // including pulled-out chairs. The shell and wall-mounted fixtures stay fixed.
 // Enlarge the architectural envelope and the spacing between groups only.
-export const floorScale=1.10;
+export const floorScale=1.56;
+export const originalScale=1.10;
 export const bounds={x:14.6*floorScale,z:9.55*floorScale,terrace:21.05*floorScale,returnZ:-5.66*floorScale};
 export const palette = {
   oak:0xd5a069, walnut:0x956047, ivory:0xf0e5d0, clay:0xc2654b,
   ochre:0xdca24a, pine:0x215450, sage:0x80a38c, petrol:0x407086,
   ink:0x374355, lilac:0x9685ab, rose:0xcd8887, moss:0x899556,
+  cherry:0xf33e52, tangerine:0xff7826, sunflower:0xffcf19, lagoon:0x06c995, cobalt:0x3069ff, violet:0x9c46f7,
 };
 export const colors = Object.values(palette);
 export const catalog = {
@@ -64,13 +66,40 @@ export const defaults = [
 export function item(type,x,z,turn=0,finish=catalog[type][4],id=0) {
   return {type,x,z,turn,finish,id};
 }
+// Keep the original furniture IDs and seat order stable for saved teams.
+const wings = [
+  ...[-17,-11,-5,1,7,13].map((x,i)=>['desk',x,-12.8,0,i%2?'oak':'ivory']),
+  ...[-6,0,6].map(z=>['desk',-19.35,z,1,'walnut']),
+  ...[-5,1,7].map(z=>['desk',26.8,z,0,'ivory']),
+  ['plant',-21,-12,0,'clay'],['plant',-20,11,0,'pine'],
+  ['shelf',19,-13.8,0,'pine'],['board',21.6,-10.8,6,'walnut'],
+  ['lamp',30.7,-6,0,'ochre'],['plant',31,6,0,'clay'],
+  ['shelf',31.7,0,6,'walnut'],['planter',23.5,1,2,'sage'],
+  ['rug',-10.7,11.65,0,'sage'],['sofa',-10.7,10.35,0,'sage'],
+  ['table',-10.7,13.2,0,'oak'],['lamp',-14.7,11.4,0,'ochre'],
+  ['rug',6,11.55,0,'ochre'],['sofa',6,10.4,0,'walnut'],
+  ['table',6,13.3,0,'walnut'],['plant',10.8,12,0,'ivory'],
+  ['planter',-2,11.75,0,'pine'],['plant',30.4,12.3,0,'ochre'],
+  ['cart',25.65,12.75,0,'pine'],['cart',21.7,12.75,0,'walnut'],
+];
+export function expandOffice(room) {
+  const items=room.items.slice(), people=room.people.slice();
+  let id=Math.max(0,...items.map(o=>o.id));
+  for(const args of wings) {
+    const obj=item(...args,++id);
+    if(!fits(obj,items)) continue;
+    items.push(obj);
+    people.push(...seatsFor([obj]).map(()=>null));
+  }
+  return {items,people};
+}
 export function starter() {
-  const items = defaults.map(([type,x,z,t,c],i)=>item(type,+(x*floorScale).toFixed(3),+(z*floorScale).toFixed(3),t,c,i+1));
+  const items = defaults.map(([type,x,z,t,c],i)=>item(type,+(x*originalScale).toFixed(3),+(z*originalScale).toFixed(3),t,c,i+1));
   const people = ['moss','orbit','boba','nori',null,'bloom','flit',null,'pinch','ripple','dumpling',null].map((id,i)=>
     id ? {id,state:['working','thinking','reading','working','','listening','thinking','','celebrating','working','waiting'][i]} : null);
   people.push({id:'pebble',state:'listening'},null,{id:'lumen',state:'celebrating'},null,
     {id:'wisp',state:'reading'},null,null);
-  return {items,people};
+  return expandOffice({items,people});
 }
 // Re-seat the present team. Preserve an occupant's seat whenever it belongs
 // to the new group and leave spare seats in the least relevant zones.
@@ -99,7 +128,7 @@ export function local(obj,x,z) {
   const yaw=obj.turn*Math.PI/4;
   return {x:obj.x+x*Math.cos(yaw)+z*Math.sin(yaw),z:obj.z+z*Math.cos(yaw)-x*Math.sin(yaw),yaw};
 }
-export function seatsFor(items) {
+export function seatsFor(items,people=[]) {
   let desk=0, couch=0;
   const seats=[];
   for (const obj of items) {
@@ -115,6 +144,11 @@ export function seatsFor(items) {
       couch++;
       for(const sign of [-1,1]) seats.push({...local(obj,sign*1.16,.28),name:'Sofa '+couch+(sign<0?' · L':' · R'),y:.79,owner:obj.id});
     }
+  }
+  // Overflow in custom layouts stays on the floor, outside the seat count.
+  for(const person of people) if(person?.spot) {
+    const {x,z}=person.spot;
+    seats.push({x,z,y:0,yaw:0,name:'On the floor',standing:true,owner:person.id});
   }
   return seats;
 }
@@ -134,13 +168,13 @@ function overlaps(a,b) {
 export function fits(obj,items) {
   const shape=footprint(obj);
   if (shape.some(p=>p.x < -bounds.x || p.x>bounds.terrace || Math.abs(p.z)>bounds.z)) return false;
-  if(overlaps(shape,[{x:bounds.x,z:-12},{x:25,z:-12},{x:25,z:bounds.returnZ},{x:bounds.x,z:bounds.returnZ}]))return false;
+  if(overlaps(shape,[{x:bounds.x,z:-bounds.z},{x:bounds.terrace,z:-bounds.z},{x:bounds.terrace,z:bounds.returnZ},{x:bounds.x,z:bounds.returnZ}]))return false;
   // Rugs occupy the floor independently of furniture placed on top of them.
   return !items.some(o=>o.id!==obj.id && (o.type==='rug')===(obj.type==='rug') && overlaps(shape,footprint(o)));
 }
-export function placeNear(obj,items,point=obj) {
+export function placeNear(obj,items,point=obj,rings=75) {
   const next={...obj};
-  for(let r=0;r<75;r++) for(let i=0;i<=r*6;i++) {
+  for(let r=0;r<rings;r++) for(let i=0;i<=r*6;i++) {
     const a=i/(6*r+1)*Math.PI*2;
     next.x=Math.round((point.x+Math.sin(a)*r*.45)*4)/4;
     next.z=Math.round((point.z+Math.cos(a)*r*.45)*4)/4;
@@ -156,7 +190,10 @@ export function valid(room,monsters) {
     Number.isFinite(o.x)&&Number.isFinite(o.z)&&Number.isInteger(o.turn)&&o.turn>=0&&o.turn<8&&
     typeof o.finish==='string'&&Object.hasOwn(palette,o.finish)) && new Set(items.map(o=>o.id)).size===items.length &&
     items.every(o=>fits(o,items)) &&
-    Array.isArray(people) && people.length===seatsFor(items).length &&
+    Array.isArray(people) && people.length===seatsFor(items,people).length &&
+    people.every((p,i)=>!p?.spot || (i>=people.length-people.filter(v=>v?.spot).length &&
+      Number.isFinite(p.spot.x) && Number.isFinite(p.spot.z) &&
+      p.spot.x>=-bounds.x && p.spot.x<=bounds.terrace && Math.abs(p.spot.z)<=bounds.z)) &&
     people.every(p=>p===null||(p && typeof p.id==='string'&&Object.hasOwn(monsters,p.id)&&states.includes(p.state))) &&
     new Set(people.filter(Boolean).map(p=>p.id)).size===people.filter(Boolean).length;
 }

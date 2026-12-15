@@ -73,7 +73,7 @@ def cam(name,loc,target,scale):
     point(obj,target)
     return obj
 
-camera=cam('Overview',(23.3,-41,33),(3.3,0,2),50.6)
+camera=cam('Overview',(25,-41,33),(5,0,2),70.5)
 detail=cam('Workstations',(1.36,-6.58,5.2),(-1.78,4.59,1.63),9.14)
 sofa=cam('Flit',(-5,-5.59,6),(-11.697,4.23,1.42),7.7)
 bay=cam("Sunroom",(19.2,-11,10),(17.88,0,2.04),15.89)
@@ -91,10 +91,10 @@ for label,pos,power,size,color in [('Sun',(-8,4,22),4700,12,(1,.84,.68)),('Windo
     source=bpy.data.lights.new(label,'AREA')
     light=bpy.data.objects.new(label,source)
     scene.collection.objects.link(light)
-    light.location=pos
+    light.location=tuple(v*1.42 for v in pos)
     point(light,(0,0,0))
-    source.energy=power
-    source.size=size
+    source.energy=power*2
+    source.size=size*1.42
     source.color=color
 scene.render.engine="CYCLES"
 scene.cycles.samples=int(args[2]) if len(args)>2 else 12

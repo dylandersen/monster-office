@@ -71,7 +71,7 @@ async function checkEditing(win,draw,submissions,{starter,catalog,states,seatsFo
   const $ = selector => doc.querySelector(selector);
   const click = selector => $(selector).click();
   const key = key => doc.body.dispatchEvent(new win.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-  const saved = () => JSON.parse(win.localStorage.getItem('monster-office.room.v4'));
+  const saved = () => JSON.parse(win.localStorage.getItem('monster-office.room.v5'));
   const viewport = $('#viewport');
   const point = el => [parseFloat(el.style.left),parseFloat(el.style.top)];
   const initial = starter();
@@ -86,7 +86,8 @@ async function checkEditing(win,draw,submissions,{starter,catalog,states,seatsFo
     const {items,people}=saved();
     assert.deepEqual(items,initial.items);
     assert.deepEqual(roster(people),scene==='empty'?[]:roster(initial.people));
-    seats.forEach((seat,i)=>{ if(preferred(seat))assert.ok(people[i],scene); });
+    assert.equal(seats.filter((seat,i)=>preferred(seat)&&people[i]).length,
+      Math.min(seats.filter(preferred).length,roster(people).length),scene);
     assert.ok(people.every(p=>!p||states.includes(p.state)));
     click('#undo');
     draw();
@@ -95,7 +96,7 @@ async function checkEditing(win,draw,submissions,{starter,catalog,states,seatsFo
   console.log('Team scenes preserved the roster, prioritized the correct seats and supported undo');
   click('#items');
   assert.equal($('#items').getAttribute('aria-pressed'),'true');
-  assert.equal($('#targets').hidden,true);
+  assert.equal($('#targets').hidden,false);
   assert.equal($('#inventory').hidden,false);
   assert.equal(doc.querySelectorAll('.object:enabled').length,initial.items.length);
   assert.equal(doc.querySelectorAll('.tile').length,Object.keys(catalog).length);
@@ -209,6 +210,9 @@ async function checkEditing(win,draw,submissions,{starter,catalog,states,seatsFo
   // Simulate the post-drag click that should be consumed without changing selection.
   viewport.click();
   draw();
+  assert.ok($('#editor').hidden, 'Moving an item leaves the editor closed');
+  click('.object[data-key="1"]');
+  assert.ok(!$('#editor').hidden, 'One click opens the editor');
   const moved = saved();
   assert.ok(moved.items[0].x>.25);
   assert.deepEqual(moved.people,fixture.people);
@@ -231,6 +235,21 @@ async function checkEditing(win,draw,submissions,{starter,catalog,states,seatsFo
   assert.deepEqual(saved(),moved);
   assert.equal(doc.querySelectorAll('.object').length,1);
 
+  pointer(tile,'pointerdown',980,100);
+  pointer(viewport,'pointermove',tx,ty);
+  assert.ok($('#guide').classList.contains('invalid'));
+  await new Promise(resolve=>setTimeout(resolve,520));
+  assert.ok(!$('#guide').classList.contains('invalid'));
+  assert.deepEqual(saved(),moved);
+  pointer(tile,'pointerup',tx,ty);
+  viewport.click();
+  draw();
+  assert.equal(saved().items.length,2);
+  assert.ok($('#editor').hidden);
+  click('#undo');
+  draw();
+  assert.deepEqual(saved(),moved);
+
   const plant = $('.tile[data-kind="plant"]');
   pointer(plant,'pointerdown',980,100);
   pointer(viewport,'pointermove',420,325);
@@ -238,6 +257,7 @@ async function checkEditing(win,draw,submissions,{starter,catalog,states,seatsFo
   pointer(plant,'pointerup',420,325);
   viewport.click();
   draw();
+  assert.ok($('#editor').hidden, 'Dropping a new item leaves the editor closed');
   assert.equal(saved().items.at(-1).type,'plant');
   assert.deepEqual(saved().people,moved.people);
   click('#undo');

@@ -1,9 +1,26 @@
 import { monsterList, monsters } from '../avatar/index.js';
-import { item, catalog, palette, seatsFor, starter, illustratedPositions, footprint, fits, valid, placeNear, stageTeam, options, detail, floorScale } from './layout.js';
+import { item, catalog, palette, seatsFor, starter, illustratedPositions, footprint, fits, valid, placeNear, stageTeam, options, detail, originalScale, expandOffice } from './layout.js';
+import { picker } from './picker.js';
+import { supportAt } from './drop.js';
 import { thumbnails } from './thumbnails.js';
 
 const $ = id => document.getElementById(id);
 const icons = {
+  chevron:'M6 9l6 6 6-6', check:'M5 12l4 4L19 6',
+  working:'M4 5h16v12H4zM2 20h20M8 10l2 2-2 2m5 0h3',
+  thinking:'M9 17c0-3-4-3-4-8a7 7 0 0 1 14 0c0 5-4 5-4 8zM10 21h4M12 17v-5m-2-2 2 2 2-2',
+  listening:'M3 15v-3a9 9 0 0 1 18 0v3M3 13h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z',
+  reading:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  waiting:'M5 3h14M5 21h14M7 3v4q0 2 5 5-5 3-5 5v4m10-18v4q0 2-5 5 5 3 5 5v4',
+  celebrating:'M3 21 7 8l9 9zM6 13l5 5M12 8l1-5m3 7 4-4m-2 7 4-1M6 4h.1M20 19h.1',
+  idle:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z',
+  look:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6M7 10h6m-3-3v6',
+  move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3',
+  remove:'M11 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM1 20v-1a6 5 0 0 1 12 0v1M15 11h7',
+  rotate:'M20 9a8.5 8.5 0 1 0 0 7M20 3v6h-6',
+  copy:'M9 9h12v12H9zM5 15H3V3h12v2',
+  delete:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+
   pause: 'M8 5v14M16 5v14', play: 'M6 4v16l13-8z',
   undo: 'M9 4L4 9l5 5M4 9h10a6 6 0 0 1 0 12h-4',
   plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', close: 'M5 5l14 14M19 5 5 19',
@@ -22,29 +39,38 @@ function icon(name) {
 }
 for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
 
-const store='monster-office.room.v4';
+for(const button of document.querySelectorAll('.poses button,.moves button')) {
+  button.insertAdjacentHTML('afterbegin',icon(button.dataset.state||button.id));
+}
+const syncTour=picker($('tour'),icon);
+const syncDetails=picker($('details'),icon);
+const syncTeam=picker($('team'),icon);
+
+const store='monster-office.room.v5';
 const undo=[], redo=[];
 const preference=matchMedia('(prefers-reduced-motion: reduce)');
 let paused=preference.matches;
 let room=starter();
 try {
   const saved=JSON.parse(localStorage.getItem(store));
+  const previousLoft=!saved && JSON.parse(localStorage.getItem('monster-office.room.v4'));
   if(saved && valid(saved,monsters)) room=saved;
+  else if(valid(previousLoft,monsters)) room=expandOffice(previousLoft);
   else if(!saved) {
     const previous=JSON.parse(localStorage.getItem('monster-office.room.v3'));
     const old=JSON.parse(localStorage.getItem('monster-office.room.v1'));
     if(valid(previous,monsters)) {
       // Keep the previous save intact. Spread its centers, never the objects.
-      const items=previous.items.map(o=>({...o,x:+(o.x*floorScale).toFixed(4),z:+(o.z*floorScale).toFixed(4)}));
+      const items=previous.items.map(o=>({...o,x:+(o.x*originalScale).toFixed(4),z:+(o.z*originalScale).toFixed(4)}));
       const expanded={items,people:previous.people};
-      room=valid(expanded,monsters)?expanded:previous;
+      room=expandOffice(valid(expanded,monsters)?expanded:previous);
     } else if(Array.isArray(old) && old.length===8) {
       const migrated={items:room.items,people:room.people.map((_,i)=>old[i]??null)};
       if(valid(migrated,monsters)) room=migrated;
     }
   }
 } catch { /* The application also works from a file without browser storage. */ }
-let items=room.items,plan=room.people,seats=seatsFor(items);
+let items=room.items,plan=room.people,seats=seatsFor(items,plan);
 let editing=false, activeItem, screen, unit;
 const editor=$('editor');
 let world, selected, inspect, destination, drag, positions = [], zoom = 1;
@@ -142,8 +168,8 @@ function message(text) {
   if(text)feedback=setTimeout(()=>$('hint').classList.remove('feedback'),2200);
 }
 function refresh() {
-  const count = plan.filter(Boolean).length;
-  $('count').textContent = count + ' of ' + seats.length + ' seats filled';
+  const count = plan.filter(p=>p && !p.spot).length;
+  $('count').textContent = count + ' of ' + seats.filter(s=>!s.standing).length + ' seats filled';
   $('undo').disabled = !undo.length;
   $('redo').disabled = !redo.length;
   document.body.classList.toggle('choosing', !!selected);
@@ -171,7 +197,7 @@ function refresh() {
       const place = document.createElement('div');
       place.className = seat.desk ? 'desk' : 'sofa';
       place.setAttribute('aria-hidden','true');
-      if (seat.desk) place.style.setProperty('--desk','#'+palette[items.find(o=>o.id===seat.owner).finish].toString(16));
+      if (seat.desk) place.style.setProperty('--desk','#'+palette[items.find(o=>o.id===seat.owner).finish].toString(16).padStart(6,'0'));
       if (item) {
         const avatar = document.createElement('bot-avatar');
         avatar.setAttribute('type',item.id);
@@ -179,6 +205,7 @@ function refresh() {
         avatar.setAttribute('inline','');
         avatar.toggleAttribute('paused',paused);
         place.append(avatar);
+        if(item.state==='listening') place.insertAdjacentHTML('beforeend',icon('listening'));
       }
       target.prepend(place);
     }
@@ -195,7 +222,7 @@ function choose(id, focusSeat=false) {
 }
 function commit(next,text,record=true) {
   if(record) { undo.push(room); if(undo.length>64)undo.shift(); redo.length=0; }
-  const changed=items!==next.items;
+  const changed=items!==next.items || plan.some(p=>p?.spot) || next.people.some(p=>p?.spot);
   for(const [i,v] of visits) {
     if(changed || next.people[i]!==plan[i] || next.people[v.seat]) visits.delete(i);
   }
@@ -203,7 +230,7 @@ function commit(next,text,record=true) {
   items=room.items;
   plan=room.people;
   if(changed) {
-    seats=seatsFor(items);
+    seats=seatsFor(items,plan);
     positions=[];
     rebuildTargets();
   }
@@ -213,7 +240,15 @@ function commit(next,text,record=true) {
   else world?.populate(plan,items);
   message(text);
 }
-function save(people,text) { commit({items,people},text); }
+function save(people,text) {
+  const capacity=seatsFor(items).length;
+  const next=people.slice(0,capacity);
+  for(let i=capacity;i<people.length;i++) if(people[i]) {
+    const {x,z}=people[i].spot??seats[i];
+    next.push({...people[i],spot:{x,z}});
+  }
+  commit({items,people:next},text);
+}
 function furnish(next,text) {
   // Owner + seat ordinal survives rotation, deletion and inserts.
   const occupants=new Map();
@@ -222,6 +257,11 @@ function furnish(next,text) {
     occupants.get(s.owner).push(plan[i]);
   });
   const people=seatsFor(next).map(s=>occupants.get(s.owner)?.shift()??null);
+  for(const p of plan.filter(v=>v?.spot)) {
+    const free=people.indexOf(null);
+    if(free>=0) people[free]={id:p.id,state:p.state};
+    else people.push(p);
+  }
   commit({items:next,people},text);
 }
 function occupant(id,i) {
@@ -260,10 +300,11 @@ function positionInspector() {
   if(!positions[location])return;
   $('where').textContent=seats[location].name;
   const {x,y,unit}=positions[location];
-  const outside = x+unit+275 > viewport.clientWidth;
-  const left = outside ? x-unit-260 : x+unit;
-  inspector.style.left = Math.max(8,Math.min(left, viewport.clientWidth-268))+'px';
-  inspector.style.top = Math.max(8,Math.min(viewport.offsetTop+y-130, $('space').clientHeight-268))+'px';
+  const width=inspector.offsetWidth, height=inspector.offsetHeight;
+  const outside = x+unit+width+8 > viewport.clientWidth;
+  const left = outside ? x-unit-width : x+unit;
+  inspector.style.left = Math.max(8,Math.min(left, viewport.clientWidth-width-8))+'px';
+  inspector.style.top = Math.max(8,Math.min(viewport.offsetTop+y-height/2, $('space').clientHeight-height-8))+'px';
 }
 function showInspector(i) {
   choose();
@@ -278,7 +319,7 @@ function showInspector(i) {
   $('close').focus({preventScroll:true});
 }
 inspector.addEventListener('click',event => {
-  const state=event.target.dataset.state;
+  const state=event.target.closest('[data-state]')?.dataset.state;
   if (!state || inspect==null || state===plan[inspect].state) return;
   const next=plan.slice(), i=inspect;
   next[i]={...next[i],state};
@@ -294,6 +335,7 @@ $('reset').onclick=()=>{commit(starter(),'Starter layout restored');fitRoom();};
 $('team').onchange=e=>{
   const scene=e.target.value, title=e.target.selectedOptions[0].textContent;
   e.target.selectedIndex=0;
+  syncTeam();
   if(!plan.some(Boolean))return message('Add monsters from the roster first');
   save(scene==='empty'?plan.map(()=>null):stageTeam(seats,plan,scene),
     (scene==='empty'?'Seats cleared':title)+' · Undo to restore');
@@ -346,6 +388,7 @@ $('present').onclick=() => {
 };
 function fitRoom() {
   $('tour').value='';
+  syncTour();
   world?.reset();
 }
 function landmark(type) {
@@ -356,7 +399,7 @@ $('tour').onchange=e=>{
   choose();
   const obj=landmark(e.target.value);
   if(!obj)return fitRoom();
-  const distance=['meeting','grove'].includes(obj.type)?2.95:4.1;
+  const distance=['meeting','grove'].includes(obj.type)?4.15:5.8;
   world?.focus({...obj,y:catalog[obj.type][3]},distance);
 };
 $('scale').onclick=$('fit').onclick=fitRoom;
@@ -417,9 +460,11 @@ function project(points,scale,projectPoint,pixels) {
   $('in').disabled=scale>=8;
 }
 
-function openFloor(x,y) {
-  const point=world && floor(x,y);
-  return point && world.openFloor(point);
+function dropSurface(x,y) {
+  if(!world) return;
+  const r=viewport.getBoundingClientRect();
+  if(x<r.left || x>r.right || y<r.top || y>r.bottom) return;
+  return supportAt(items,h=>world.ground(x-r.left,y-r.top,h));
 }
 function walkIn(id,point) {
   const trip=world.findSeat(point,id);
@@ -429,20 +474,27 @@ function walkIn(id,point) {
   }
   const next=plan.slice(), from=plan.findIndex(p=>p?.id===id);
   if(from>=0) next[from]=null;
-  next[trip.index]=occupant(id,trip.index);
-  save(next,monsters[id].name+' · '+(paused?'Resume to walk to a seat':'Finding a seat'));
+  if(trip.home.standing) {
+    trip.index=from>=0 && seats[from].standing?from:next.length;
+    next[trip.index]={id,state:'idle',spot:{x:trip.home.x,z:trip.home.z}};
+  } else next[trip.index]=occupant(id,trip.index);
+  save(next,monsters[id].name+' · '+(trip.home.standing?'Standing room':paused?'Resume to walk to a seat':'Finding a seat'));
   world.arrive(trip);
 }
 
-function nearest(x,y) {
+function nearest(x,y,id) {
   const rect = viewport.getBoundingClientRect();
   if (x<rect.left || x>rect.right || y<rect.top || y>rect.bottom) return;
   let index, best=1;
   positions.forEach((pt,i) => {
     if(visits.has(i)) return;
-    // Both the character and its desktop are valid drop surfaces.
-    const distance = Math.min(Math.hypot(x-rect.left-pt.x,y-rect.top-pt.y),
-      Math.hypot(x-rect.left-pt.dx,y-rect.top-pt.dy)) / Math.max(24,pt.unit*1.35);
+    // Direct hits on a seated character swap two teammates. The desktop
+    // and the rest of the room remain physical drop surfaces.
+    const occupied=!!plan[ownerIndex(i)];
+    if(world && occupied && !plan.some(p=>p?.id===id)) return;
+    if(world && targets[i].classList.contains('away')) return;
+    const radius=world?Math.max(10,pt.unit*(occupied?.7:.89)):Math.max(24,pt.unit*1.35);
+    const distance=Math.hypot(x-rect.left-pt.x,y-rect.top-pt.y)/radius;
     if (distance<best) { best=distance; index=i; }
   });
   return index;
@@ -454,7 +506,7 @@ function switchTab(value) {
   document.body.classList.toggle('editing',editing);
   $('monsters').setAttribute('aria-pressed',String(!editing));
   $('items').setAttribute('aria-pressed',String(editing));
-  $('tip').textContent=editing?'Drag onto the floor, or click to add nearby.':illustrated?'Drag a monster to a seat, or click to place.':'Drop on a seat or open floor, or click to place.';
+  $('tip').textContent=editing?'Drag onto the floor, or click to add nearby.':illustrated?'Drag a monster to a seat, or click to place.':'Drag monsters or furniture directly in the office.';
   $('find').placeholder=editing?'Find an item':'Find a monster';
   $('find').setAttribute('aria-label',editing?'Find an item':'Find a monster by name or habitat');
   $('find').value='';
@@ -463,7 +515,7 @@ function switchTab(value) {
   $('find').oninput();
   for(const obj of objects)obj.disabled=!editing;
   projectObjects();
-  $('targets').hidden=editing;
+  $('targets').hidden=false;
   choose();
 }
 $('items').onclick=()=>switchTab(true);
@@ -472,6 +524,7 @@ $('monsters').onclick=()=>switchTab(false);
 function closeEditor() {
   activeItem=undefined;
   editor.hidden=true;
+  syncDetails();
   $('guide').style.display='none';
 }
 function outline(obj,ok) {
@@ -483,7 +536,7 @@ function outline(obj,ok) {
   guide.firstElementChild.setAttribute('points',points.join(' '));
 }
 function edit(id) {
-  if(!editing)switchTab(true);
+  if(!editing)choose();
   const obj=items.find(o=>o.id===id);
   if(!obj)return;
   activeItem=id;
@@ -499,15 +552,16 @@ function edit(id) {
     }));
     menu.selectedIndex=detail(obj);
   }
+  syncDetails();
   for(const swatch of $('finishes').children)swatch.setAttribute('aria-pressed',String(swatch.dataset.finish===obj.finish));
   outline(obj,true);
   message('Drag to move · R to rotate');
 }
-function insert(obj) {
+function insert(obj, openEditor=true) {
   const next={...obj,id:Math.max(0,...items.map(o=>o.id))+1};
   if(options[obj.type])next.style=obj.style??0;
   furnish([...items,next],catalog[obj.type][0]+' added');
-  edit(next.id);
+  if(openEditor) edit(next.id);
 }
 function addItem(type,base) {
   if(!world || !screen)return;
@@ -518,10 +572,10 @@ function addItem(type,base) {
   const [x,y]=screen(added.x,1,added.z);
   if(x<40||y<40||x>viewport.clientWidth-40||y>viewport.clientHeight-40)world.focus(added,Math.min(3,zoom));
 }
-function modify(obj) {
+function modify(obj, openEditor=true) {
   if(!fits(obj,items))return message('Leave space between items and walls');
   furnish(items.map(o=>o.id===obj.id?obj:o),'Updated');
-  edit(obj.id);
+  if(openEditor) edit(obj.id);
 }
 const current=()=>items.find(o=>o.id===activeItem);
 for (const [finish,color] of Object.entries(palette)) {
@@ -529,7 +583,7 @@ for (const [finish,color] of Object.entries(palette)) {
   swatch.dataset.finish=finish;
   swatch.title=finish[0].toUpperCase()+finish.slice(1);
   swatch.setAttribute('aria-label',swatch.title);
-  swatch.style.backgroundColor='#'+color.toString(16);
+  swatch.style.backgroundColor='#'+color.toString(16).padStart(6,'0');
   swatch.onclick=()=>modify({...current(),finish});
   $('finishes').append(swatch);
 }
@@ -550,21 +604,42 @@ function floor(x,y) {
   if(x<r.left || x>r.right || y<r.top || y>r.bottom)return;
   return world.ground(x-r.left,y-r.top);
 }
+function clearSnap() {
+  clearTimeout(drag.snap?.timer);
+  drag.snap=undefined;
+}
 function previewItem(x,y) {
   const rect=viewport.getBoundingClientRect();
   const p=world.ground(x-rect.left,y-rect.top,drag.obj.id?0:catalog[drag.obj.type][3]);
   const px=p.x+drag.ox,pz=p.z+drag.oz;
   world.moveTo(px,pz);
   if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom) {
+    clearSnap();
     $('guide').style.display='none';
     return;
   }
   const snap=n=>Math.round(n*1000)/1000;
   const obj={...drag.obj,x:snap(px),z:snap(pz)};
   const ok=fits(obj,items);
-  outline(obj,ok);
-  message(ok?'Release to place '+catalog[obj.type][0]:'Choose an open space');
-  return ok?obj:undefined;
+  // Ignore small hand movements while waiting or holding a snapped preview.
+  if(ok || (drag.snap && Math.hypot(x-drag.snap.x,y-drag.snap.y)>10)) clearSnap();
+  if(!ok && !drag.snap) {
+    const pending=drag.snap={x,y};
+    pending.timer=setTimeout(()=>{
+      if(drag?.snap!==pending)return;
+      // Only search nearby, so a crowded corner can't send an item across the room.
+      pending.target=placeNear(obj,items,obj,15);
+      if(!pending.target)return message('Choose an open space');
+      world.moveTo(pending.target.x,pending.target.z);
+      outline(pending.target,true);
+      message('Release to place '+catalog[obj.type][0]);
+    },450);
+  }
+  const target=ok?obj:drag.snap.target;
+  if(!ok && target)world.moveTo(target.x,target.z);
+  outline(target||obj,!!target);
+  message(target?'Release to place '+catalog[obj.type][0]:'Hold to snap nearby');
+  return target;
 }
 const touches=new Map();
 let pinch=0;
@@ -586,11 +661,14 @@ document.addEventListener('pointerdown',e=>{
   const card=e.target.closest('.pick'), seat=e.target.closest('.seat');
   if (!tile && !card && !viewport.contains(e.target))return;
   if (inspect!=null) choose();
-  if(editing && world && (tile || source)) {
-    const obj=tile?item(tile.dataset.kind,0,0):items.find(o=>o.id===Number(source.dataset.key));
+  const r=viewport.getBoundingClientRect();
+  const key=source?Number(source.dataset.key):
+    world && !tile && !seat && !card && !e.shiftKey && world.pick(e.clientX-r.left,e.clientY-r.top);
+  if(world && (tile || key)) {
+    const obj=tile?item(tile.dataset.kind,0,0):items.find(o=>o.id===key);
     if(tile && options[obj.type])obj.style=0;
-    const hit=source && floor(e.clientX,e.clientY);
-    drag={obj,source:tile||source,x:e.clientX,y:e.clientY,pointer:e.pointerId,
+    const hit=!tile && floor(e.clientX,e.clientY);
+    drag={obj,source:tile||source||viewport,x:e.clientX,y:e.clientY,pointer:e.pointerId,
       ox:hit?obj.x-hit.x:0,oz:hit?obj.z-hit.z:0};
     return;
   }
@@ -639,14 +717,14 @@ document.addEventListener('pointermove',e=>{
       $('ghost').style.left=x+'px';
       $('ghost').style.top=y+'px';
     }
-    const index=nearest(x,y);
+    const index=nearest(x,y,drag.id);
     targets.forEach((el,i)=>el.classList.toggle('over',i===index));
     if (index!=null) {
       const target=plan[ownerIndex(index)];
       const action=target && target.id!==drag.id ? (plan.some(v=>v?.id===drag.id)?'Swap with ':'Replace ')+monsters[target.id].name : seats[visibleIndex(index)].name;
       message(visitor(index) && !plan.some(p=>p?.id===drag.id)
         ? 'Seat occupied · Swap with a seated monster' : action);
-    } else if(openFloor(x,y)) message('Drop to find a seat');
+    } else if(world && floor(x,y)) message('Drop to find a seat');
     else message(drag.index!=null?'Drop on the roster to remove':'Drop on an open floor or seat');
   } else if (zoom>1 && !e.shiftKey) world?.pan(dx,dy);
   else world?.turn(-dx*.005,dy*.004);
@@ -659,9 +737,13 @@ function end(e, cancelled=false, keepTouches=false) {
   if (!drag || e.pointerId!==drag.pointer) return;
   const {id,started,index,source,obj}=drag;
   const next=obj && world && started && !cancelled && previewItem(e.clientX,e.clientY);
+  clearSnap();
   drag=undefined;
   if (!started) {
-    if (!cancelled && source===viewport) choose();
+    if (!cancelled && source===viewport) {
+      if(obj) edit(obj.id);
+      else choose();
+    }
     return;
   }
   if (source.hasPointerCapture(e.pointerId)) source.releasePointerCapture(e.pointerId);
@@ -673,14 +755,14 @@ function end(e, cancelled=false, keepTouches=false) {
     document.addEventListener('click',stop,{capture:true,once:true});
     setTimeout(()=>document.removeEventListener('click',stop,true),0);
     if(obj) {
-      if(next)return obj.id?modify(next):insert(next);
+      if(next)return obj.id?modify(next,false):insert(next,false);
       choose();
       return message('Choose an open spot on the floor');
     }
     if (id) {
-      const dest=nearest(e.clientX,e.clientY);
+      const dest=nearest(e.clientX,e.clientY,id);
       if (dest!=null) return assign(id,dest);
-      const point=openFloor(e.clientX,e.clientY);
+      const point=dropSurface(e.clientX,e.clientY);
       if(point) return walkIn(id,point);
       if (index!=null && document.elementFromPoint(e.clientX,e.clientY)?.closest('aside')) return remove(ownerIndex(index));
     }

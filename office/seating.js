@@ -1,3 +1,4 @@
+import { headphones } from './headphones.js';
 import { fitOrbit } from './hands.js';
 import { Box3, Vector3 } from '../3d/vendor/stage-runtime.js';
 
@@ -22,9 +23,12 @@ export function fitActor(actor,id) {
 export function seatActor(actor,seat,time) {
   const {model,body,bottom}=actor;
   model.scale.setScalar(actor.scale*(seat.meeting?(actor.id==='orbit'?.68:.72):1));
+  if(seat.width) model.scale.set(actor.scale*seat.width,actor.scale*seat.height,actor.scale*seat.width);
   const shift=actor.id==='orbit' && !seat.desk ? (seat.meeting?.10:.2) : 0;
   model.position.set(seat.x+Math.sin(seat.yaw)*shift,seat.y,seat.z+Math.cos(seat.yaw)*shift);
   model.rotation.y=seat.yaw;
+  if(actor.state==='listening') actor.headset??=headphones(actor);
+  if(actor.headset) actor.headset.visible=actor.state==='listening';
   actor.update(time);
   body.updateWorldMatrix(true,false);
   const m=body.matrixWorld.elements;

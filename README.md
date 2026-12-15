@@ -115,13 +115,13 @@ For a look at the motion, [download Moss’s 60 fps turntable clip](preview/moss
 
 [Open the office](https://dylandersen.github.io/monster-office/office/) · [Download the standalone office](downloads/monster-office-workroom.html) · [Edit the loft in Blender](office/workroom.blend)
 
-The loft starts with 12 monsters in 19 seats. Its expanded aisles give each group more space while keeping the furniture at its original scale. Eight workstations face the room, six chairs surround the meeting table, and two sofas and an ottoman provide five lounge seats. The [office editor](office/) runs separately from the React component and simulates each character’s activity.
+The loft starts with 12 monsters and 35 seats, enough for all 30 characters. There are 20 workstations, six chairs around the meeting table, four sofas and an ottoman. The [office editor](office/) runs separately from the React component and simulates each character’s activity.
 
 ### Office breaks
 
 Up to three monsters take spontaneous breaks at once. Everyone in the room gets a turn, including teammates at the meeting table and on the sofas. The loft shuffles activities and favors monsters with fewer turns. It skips busy partners, reserved seats and blocked routes. Pause freezes the action.
 
-Drag a monster from the roster or a seat onto open floor in the 3D loft. When the hint says **Drop to find a seat**, release to let them look around, walk to a reachable seat and settle in. The room reserves their destination during the walk. If no new seat is available, a seated monster can return to its original spot.
+Drop a monster from the roster or a seat anywhere in the 3D loft. A monster dropped on a tabletop slides off, tumbles, gets back up and shakes off the landing. It then looks around and walks to a reserved seat. In a full room a seated monster can return to its original chair. New arrivals can stand on the floor if no chair is reachable.
 
 | Event | What happens |
 | --- | --- |
@@ -140,6 +140,11 @@ Drag a monster from the roster or a seat onto open floor in the 3D loft. When th
 | Sketch the bonsai | Open a sketchbook and draw the tree. |
 | Share a joke | Visit a desk and bounce with laughter together. |
 | Meditate | Close both eyes and hover above the ottoman. |
+| Juggle three balls | Put on a little circus act on the rug. |
+| Pollen sneeze | Sniff a plant and sneeze in a cloud of petals. |
+| Disco tornado | Spin to the music in a burst of confetti. |
+| Espresso hiccups | Get a case of the hiccups at the espresso machine. |
+| Copycat challenge | Visit a teammate who mimics each wiggle a beat later. |
 
 [Watch two Blender animation studies](preview/office-breaks.mp4) · [See the juniper up close](preview/bonsai.png)
 
@@ -159,7 +164,7 @@ At a workstation, a thinking monster rests both hands on the keyboard. Working a
 
 ### Furnish the room
 
-Switch to **Items** to edit the 37 starter pieces or choose from 14 types. Click a thumbnail to add an item nearby or drag it into place. The 3D view keeps each object at its current scale as you drag. A workstation moves with its laptop, chair and occupant. Select a desk, bookshelf, coffee bar or plant to change its accessories or style. Rugs slide underneath furniture. Walls and built-in fixtures stay fixed.
+Drag furniture directly in the loft from either tab. Click an item to edit it. Open **Items** to add furniture from 14 types. Click a thumbnail to add an item nearby or drag it into place. The 3D view keeps each object at its current scale as you drag. A workstation moves with its laptop, chair and occupant. Select a desk, bookshelf, coffee bar or plant to change its accessories or style. Rugs slide underneath furniture. Walls and built-in fixtures stay fixed.
 
 | Action | Controls |
 | --- | --- |
