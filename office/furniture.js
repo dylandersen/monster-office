@@ -559,6 +559,66 @@ export function furnish(scene, items, architecture=true,level=1,stack=false) {
     for(const y of [1.661,4.016])box(world,pine,18.5,y,-5.914,6.48,.139,.177);
     box(world,pine,15.301,2.05,-7.964,.188,4.143,4.12);
     box(world,oak,18.48,1.652,-5.865,6.51,.148,.438);
+    // A different hand-built miniature lives inside each glazed bay.
+    const bay=at(world,18.48,1.76,-5.88);
+    if(level===0){
+      // Numbered pigeonholes, brass pulls, a red parcel and envelopes.
+      box(bay,wood,0,.89,0,5.92,2.06,.19);
+      for(let j=0;j<6;j++)for(let i=0;i<3;i++){
+        const x=(j-2.5)*.94,y=.25+i*.62;
+        box(bay,(i+j)%2?pine:jade,x,y,.15,.9,.58,.12);
+        box(bay,brass,x,y+.03,.25,.38,.23,.07);
+        box(bay,cream,x,y+.04,.29,.24,.096,.02);
+        ball(bay,brass,x,y-.13,.28,.09);
+        if((i*7+j)%4===0){
+          const letter=at(bay,x+.02,y+.1,.32);
+          letter.rotation.z=(i-1)*.19;
+          box(letter,white,0,0,0,.61,.35,.04);
+          for(const s of [-1,1])pole(letter,brass,[0,-.04,.03],[s*.29,.15,.03],.023);
+          ball(letter,coral,0,-.04,.06,.08);
+        }
+      }
+      box(bay,coral,1.4,.17,.38,.95,.39,.36);
+      box(bay,cream,1.4,.17,.38,.09,.42,.39);
+      for(const s of [-1,1])loop(bay,cream,1.4+.1*s,.46,.41,.21);
+    }else if(level===2){
+      // Analog test instruments and a bundle of colorful patch leads.
+      box(bay,ink,0,1,.02,6.1,2.28,.22);
+      for(let j=-2;j<=2;j++){
+        const x=1.13*j;
+        loop(bay,brass,x,1.42,.13,1);
+        ball(bay,cream,x,1.42,.15,.9,.91,.18);
+        for(let i=-3;i<=3;i++)box(bay,pine,x+.32*Math.sin(i*.53),1.42+.32*Math.cos(i*.53),.26,.036,.08,.028).rotation.z=-i*.53;
+        pole(bay,coral,[x,1.42,.28],[x+.28*Math.sin(j*.9+1),1.42+.26*Math.cos(j*.9+1),.28],.048);
+        ball(bay,pine,x,1.42,.29,.116);
+        for(let i=0;i<4;i++)box(bay,i===2?coral:mint,x-.3+i*.2,.72,.17,.13,.12,.09);
+        for(const s of [-1,1])ball(bay,brass,x+.23*s,.42,.24,.12);
+        for(let i=0;i<6;i++){
+          const pt=k=>[x+.23+k*.112,.42-.25*Math.sin(k*Math.PI/6),.3];
+          if(j<2)pole(bay,[mint,coral,blue,gold][j+2],pt(i),pt(i+1),.052);
+        }
+      }
+    }else if(level===3){
+      for(const y of [0,1.13])box(bay,oak,0,y,0,6.2,.12,.5);
+      for(let j=0;j<7;j++){
+        const x=(j-3)*.84;
+        plant(bay,x,.06,.03,.32,(j%2)?cream:coral);
+        drum(bay,[blue,jade,cream][j%3],x,1.41,.04,.43,.49);
+        drum(bay,brass,x,1.68,.04,.45,.111);
+        box(bay,white,x,1.42,.25,.28,.16,.03);
+      }
+    }else if(level===4){
+      box(bay,0x223a52,0,1,.05,6.18,2.46,.23);
+      for(const [x,y,r] of [[-1.93,1.33,.38],[.84,.56,.24],[2,1.49,.54]]){
+        ball(bay,x>1?gold:mint,x,y,.23,r);
+        loop(bay,cream,x,y,.31,r*1.58).scale.y=r*.63;
+      }
+      const pt=i=>[-2.71+i*.45,1+.48*Math.sin(i*1.82),.31];
+      for(let j=0;j<13;j++){
+        ball(bay,cream,...pt(j),j%3===0?.131:.071);
+        if(j)pole(bay,brass,pt(j-1),pt(j),.027);
+      }
+    }else{
     // Victorian bay windows stagger up the hill outside the sunroom.
     for(let i=0;i<4;i++) {
       const house=at(world,16.17+i*1.543,1.975+i*.136,-5.935);
@@ -578,6 +638,7 @@ export function furnish(scene, items, architecture=true,level=1,stack=false) {
       box(house,cream,.26,-.106,.042,.338,.348,.07);
     }
     for(let i=0;i<2;i++)plant(world,20.43+.493*i,1.747,-5.696,.313+i*.1,cream);
+    }
     if(level>=2){
       const lab=level===2, garden=level===3;
       // Each level has a distinct floor finish. Preserve the same pick plane.

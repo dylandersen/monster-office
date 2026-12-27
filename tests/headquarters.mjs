@@ -92,4 +92,59 @@ for(const [floor,{items,people}] of hq.entries()){
   console.log(levels[floor],trips,'trips, peak',peak,'minimum spacing',min.toFixed(3));
   assert.ok(trips>80 && min>=1.48);
 }
+// Thirty more minutes in the combined view. Reserve both elevator stops
+// until the rider is back. A visitor may be standing at the destination
+// while residents of each of the other floors are out on errands.
+const {rounds}=await import('../office/rounds.js');
+const tower=new Scene(),walks=rounds(tower,hq);
+const all=hq.flatMap(r=>r.people);
+let passenger,clock=0,visits=0,starts=0,peak=0;
+const out=new Map();
+for(let frame=0;frame<22500;frame++){
+  if(passenger && (clock+=.08)>=passenger.duration)passenger=null;
+  if(!passenger){
+    for(let j=0;j<hq.length;j++){
+      const from=(j+visits)%hq.length,to=(from+1)%hq.length;
+      if(walks.occupied(from)||walks.occupied(to))continue;
+      const seat=hq[from].people.findIndex(Boolean);
+      passenger=journey(hq,from,seat,to,visits%2===1);
+      if(passenger){clock=0;visits++;break}
+    }
+  }
+  walks.tick(.08,passenger,()=>false);
+  const points=[];
+  if(passenger){
+    assert.ok(!walks.occupied(passenger.from) && !walks.occupied(passenger.to));
+    points.push(tripPose(passenger,clock));
+  }
+  for(const [i,p] of all.entries()){
+    const v=walks.location(i);
+    if(!v){out.delete(i);continue}
+    assert.ok(p && walks.busy(i) && Number.isFinite(v.x+v.y+v.z+v.yaw));
+    if(!out.has(i)){out.set(i,frame);starts++}
+    assert.ok((frame-out.get(i))*.08<70);
+    for(const q of points)assert.ok(Math.hypot(v.x-q.x,v.y-q.y,v.z-q.z)>=1.64);
+    points.push(v);
+  }
+  peak=Math.max(peak,points.length);
+}
+walks.dispose();
+assert.equal(tower.children.length,0);
+assert.ok(visits>20 && starts>120 && peak===4);
+console.log('Dollhouse:',visits,'round trips,',starts,'errands, peak',peak);
 window.close();
+const {formation}=await import('../office/formation.js');
+const roof=hq[4];
+const dance=formation(roof.items,roof.people);
+assert.ok(dance.cast.size>=3);
+for(let i=0;i<=Math.ceil(dance.finish*60);i++){
+  const poses=[];
+  for(const index of dance.cast.keys()){
+    const p=dance.pose(index,i/60);
+    assert.ok(Number.isFinite(p.x+p.y+p.z+p.yaw));
+    for(const q of poses)assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>1.8);
+    poses.push(p);
+  }
+}
+assert.equal(formation(roof.items.filter(o=>o.type!=='rug'),roof.people),undefined);
+console.log(dance.cast.size,'roof dancers returned without crossing');

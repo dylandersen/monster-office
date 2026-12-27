@@ -13,12 +13,12 @@ android {
         versionName = "0.4.0"
     }
     buildFeatures { compose = true }
-    sourceSets["main"].assets.srcDir("build/clay")
+    sourceSets["main"].assets.directories.add("build/clay")
 }
-val makeClay by tasks.registering(Exec::class) {
+val makeClay=tasks.register<Exec>("makeClay") {
     workingDir(rootDir)
     commandLine("node", "sculpt.mjs")
-    inputs.files(fileTree("../..") { include("3d/*.js", "3d/models/**/*.glb", "avatar/*.js", "office/*.js", "android/sculpt.mjs") })
+    inputs.files(fileTree("../..") { include("3d/*.js", "3d/models/**/*.glb", "avatar/*.js", "office/*.js", "android/*.mjs") })
     outputs.dir(layout.buildDirectory.dir("clay"))
     outputs.file("build/loft.tsv")
     outputs.file("build/routes.tsv")

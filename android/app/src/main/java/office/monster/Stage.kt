@@ -92,6 +92,8 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
     private var time=0f
     private var last=0L
     private var ride:Trip?=null
+    private var outing:Break?=null
+    private var nextBreak=3f
     private var departure=0f
     private var visiting=false
     private var returning=false
@@ -102,10 +104,40 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
     private var ensemble=emptyList<Seat>()
     private var eventKey=""
     private var eventRound=0
+    private val dance by lazy{art.json("dance.json")}
+    private var entrance=0f
+    private var finale=0f
+    private var onStage=emptyMap<Seat,List<FloatArray>>()
+    private fun danceFloor(room:Floor):Boolean {
+        if(room.items.any{it.at!=it.origin} || reduced || outing?.level==4 || ride!=null)return false
+        val paths=dance.getJSONArray("dancers").mapObjects{obj->
+            val seat=room.seats[obj.getInt("index")]
+            val path=obj.getJSONArray("frames")
+            seat to List(path.length()){i->val a=path.getJSONArray(i);FloatArray(5){a.n(it)}}
+        }
+        if(paths.any{it.first.who=="" || it.first===ride?.seat})return false
+        onStage=paths.toMap()
+        ensemble=paths.map{it.first}
+        entrance=time
+        cue=time+dance.n("start")
+        finale=time+dance.n("finish")
+        nextShow=finale+3f
+        return true
+    }
     fun perform(number:Int,automatic:Boolean=false,at:Int=level){
         val room=floors.getOrNull(at)?:return
+        if(!automatic){outing=null;nextBreak=time+10f}
         val event=room.events[number]
-        val available=room.seats.filter{it!==ride?.seat && it.who!=""}
+        onStage=emptyMap()
+        if(at==4 && number==0 && danceFloor(room)){
+            eventKey="duet4-0-";performer=""
+            if(!automatic){
+                paused=false;onEffect("cheer")
+                center=Point(7f,-1.5f);zoom=2.93f;dirty=true;who=ensemble.first().who;show(event.name)
+            }
+            return
+        }
+        val available=room.seats.filter{it!==ride?.seat && it!==outing?.seat && it.who!=""}
         if(available.size<2){if(!automatic)show("Invite a partner first");return}
         val lead=available.firstOrNull{it.who==event.lead}?:available.first()
         ensemble=listOf(lead)+available.filter{it!==lead}.sortedBy{it.at.distance(lead.at)}.take(event.count-1)
@@ -258,7 +290,7 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
         }
         glDisable(GL_BLEND);glDepthMask(true)
     }
-    private fun actor(m:Monster,p:Point,y:Float,angle:Float,scale:Float,walking:Boolean,desk:Boolean,state:String="idle",role:Int=-1){
+    private fun actor(m:Monster,p:Point,y:Float,angle:Float,scale:Float,walking:Boolean,desk:Boolean,state:String="idle",role:Int=-1,breakPose:Break?=null){
         val seed=m.id.hashCode()%83*.37f
         val t=if(reduced)seed else time+seed
         val glider=m.id in gliders
@@ -291,6 +323,12 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
         glUniform4f(loc("proportions"),m.base,m.h,m.w,m.cx)
         glUniform1f(loc("blink"),if(live && m.trick=="flash" && abs(time-cue-2.6f)<.17f).05f else if(reduced)1f else (abs((t+60)%4.1f-2f)*11).coerceIn(.055f,1f))
         setIdentityM(mat,0);translateM(mat,0,p.x,base,p.z);rotateM(mat,0,angle*57.29578f,0f,1f,0f)
+        if(breakPose!=null){
+            rotateM(mat,0,breakPose[4]*57.29578f,1f,0f,0f)
+            rotateM(mat,0,breakPose[5]*57.29578f,0f,0f,1f)
+            scaleM(mat,0,breakPose[6],breakPose[7],breakPose[6])
+            glUniform1f(loc("blink"),breakPose[8])
+        }
         if(clip!=null){
             translateM(mat,0,clip[7],clip[8],0f)
             rotateM(mat,0,clip[9]*57.29578f,1f,0f,0f)
@@ -326,7 +364,7 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
                 part(ball,m.rgb,p.x+cos(angle)*u+sin(angle)*l,v,p.z+cos(angle)*l-sin(angle)*u,size,.245f,.31f)
             }
             if(walking && !glider)paw(s*.32f,y+.128f+max(0f,step*s)*.23f,.12f+.27f*cos(beat)*s,.39f)
-            if(desk || walking || wave>0f)paw(s*(if(desk).44f else .73f),base+(if(desk).38f else .63f)+.06f*s*sin(12*t)+wave*.60f,.77f+step*s*.23f,.35f)
+            if((desk || walking || wave>0f) && (breakPose?.hands?:0)==0)paw(s*(if(desk).44f else .73f),base+(if(desk).38f else .63f)+.06f*s*sin(12*t)+wave*.60f,.77f+step*s*.23f,.35f)
         }
         // A ring of paper stars opens after the windup, then falls away.
         if(act in .26f.. .88f){
@@ -339,26 +377,52 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
             }
         }
     }
+    private fun renderBreak(clip:Break,m:Monster,h:Float){
+        actor(m,Point(clip[0],clip[2]),h+clip[1],clip[3],m.scale,clip[9]==1f,false,breakPose=clip)
+        for(i in 0 until clip.hands){
+            val off=12+i*3
+            part(ball,m.rgb,clip[off],h+clip[off+1],clip[off+2],.32f,.27f,.33f)
+        }
+        for(i in 0 until clip.figures){
+            val off=12+clip.hands*3+i*20
+            for(c in 0..2)paint[c]=clip[off+1+c]
+            for(k in 0..15)mat[k]=clip[off+4+k]
+            mat[13]+=h
+            draw(clip[off].toInt(),paint)
+        }
+    }
     private fun show(message:String=""){ report(who,level,message) }
+    fun restorePositions(){
+        val room=floors.getOrNull(level)?:return
+        if(ride!=null && !visiting){show("Wait for the elevator to arrive");return}
+        ride=null;outing=null;onStage=emptyMap();ensemble=emptyList()
+        room.items.forEach{it.at=it.origin}
+        art.save()
+        floor(level)
+        show("Restored furniture positions")
+    }
     fun floor(index:Int){
-        level=index;zoom=1f;center=Point(6f,0f)
+        dragging=null;carried=null
+        level=index;zoom=1f;center=Point(6f,0f);outing=null;nextBreak=time+3f
         who=floors.getOrNull(index)?.seats?.firstOrNull{it.who!=""}?.who.orEmpty()
         dirty=true;show()
     }
     fun select(id:String,close:Boolean=true){
         val i=floors.indexOfFirst{ f-> f.seats.any{it.who==id} }
         if(i<0)return
+        if(outing?.seat?.who==id)outing=null
         who=id;level=i;
         if(close){ center=floors[i].seats.first{it.who==id}.at;zoom=5f }
         dirty=true;show()
     }
     fun cheer(){
-        ensemble=emptyList();cue=time;performer=who;paused=false;nextShow=time+9f
+        onStage=emptyMap();ensemble=emptyList();cue=time;performer=who;paused=false;nextShow=time+9f
         select(who)
         onEffect("cheer")
         show(if(reduced)"Motion reduced in system settings" else art.cast[who]?.line.orEmpty())
     }
     fun invite(id:String){
+        outing=null
         if(floors.any{f->f.seats.any{it.who==id}}){select(id);return}
         val f=floors.getOrNull(level)?:return
         val s=f.seats.firstOrNull{it.who=="" && it!==ride?.dest}?:run{show("Every seat is taken");return}
@@ -414,6 +478,8 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
     }
     fun send(end:Int,automatic:Boolean=false){
         if(!automatic && visiting)ride=null
+        if(!automatic)outing=null
+        if(!automatic){onStage=emptyMap();ensemble=emptyList()}
         if(!automatic)paused=false
         if(ride!=null){if(!automatic){queued=who to end;show("Next in line for "+floors[end].name)};return}
         val start=if(automatic) (floors.indices).random() else level
@@ -444,6 +510,7 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
     }
     fun begin(x:Float,y:Float){
         if(!edit || level<0)return
+        outing=null;onStage=emptyMap();ensemble=emptyList()
         if(ride!=null){
             if(visiting){ride=null;next=time+12f}
             else {show("Wait for the elevator to arrive");return}
@@ -479,9 +546,14 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
         val now=System.nanoTime()
         if(!paused && (!edit || ride!=null) && (!reduced || ride!=null))time+=min(.06f,(now-last)*1e-9f)
         last=now
-        if(time>next && ride==null && !edit){
+        if(outing?.advance(time)==false){outing=null;nextBreak=time+2.6f}
+        if(time>next && ride==null && outing==null && !edit && onStage.isEmpty()){
             next=time+19f
             send(floors.indices.random(),true)
+        }
+        if(time>nextBreak && outing==null && ride==null && level>=0 && !edit && !reduced && onStage.isEmpty()){
+            nextBreak=time+4f
+            outing=art.breakFor(level,time,(ensemble.map{it.who}+listOf(who,performer)).toSet())
         }
         var elapsed=time-departure
         ride?.let {
@@ -499,10 +571,11 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
                 queued?.let{(waiting,dest)->queued=null;select(waiting);send(dest)}
             }
         }
-        if(time-cue>5.6f && ensemble.isNotEmpty())ensemble=emptyList()
+        if(time>=finale && onStage.isNotEmpty())onStage=emptyMap()
+        if(time-cue>5.6f && ensemble.isNotEmpty() && onStage.isEmpty())ensemble=emptyList()
         val visible=if(level<0)floors.indices else level..level
         if(time>nextShow && !edit && !reduced){
-            val star=visible.flatMap{floors[it].seats}.filter{it!==ride?.seat && !art.cast[it.who]?.trick.isNullOrEmpty()}.randomOrNull()
+            val star=visible.flatMap{floors[it].seats}.filter{it!==ride?.seat && it!==outing?.seat && !art.cast[it.who]?.trick.isNullOrEmpty()}.randomOrNull()
             cue=time;nextShow=time+8.3f
             if(star==null || eventRound%2==1)perform(eventRound/2%2,true,visible.random())
             else performer=star.who
@@ -540,6 +613,18 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
             for(s in floors[i].seats){
                 val m=art.cast[s.who] ?:continue
                 if(s===ride?.seat)continue
+                val trip=outing
+                if(s===trip?.seat){renderBreak(trip,m,h);continue}
+                val path=onStage[s]
+                if(path!=null){
+                    val pos=path[((time-entrance)*30).toInt().coerceIn(path.indices)]
+                    val role=if(time-cue in 0f..5.6f)ensemble.indexOf(s) else -1
+                    actor(m,Point(pos[0],pos[2]),h+pos[1],pos[3],m.scale,pos[4]!=0f,false,role=role)
+                    if(pos[1]==0f && pos[4]==0f){
+                        for(side in -1..1 step 2)part(ball,m.rgb,pos[0]+side*.36f,h+.11f,pos[2]+.24f+side*.14f*cos(time*7),.36f,.22f,.4f)
+                    }
+                    continue
+                }
                 actor(m,s.at,h+s.y,s.yaw,m.scale*(if(s.meeting).7f else 1f),false,s.desk,s.state,ensemble.indexOf(s))
             }
             val gap=ride?.door(i,elapsed)?:0f

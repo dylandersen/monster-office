@@ -1,6 +1,8 @@
 package office.monster
 
 import android.animation.ValueAnimator
+import android.view.KeyEvent
+import androidx.core.graphics.createBitmap
 import android.graphics.Bitmap
 import android.content.ContentValues
 import android.os.Handler
@@ -40,8 +42,12 @@ import androidx.window.layout.*
 import java.nio.ByteBuffer
 import kotlin.math.*
 
+private class OfficeSurface(context:android.content.Context):GLSurfaceView(context){
+    override fun performClick():Boolean=super.performClick()
+}
+
 class MainActivity:ComponentActivity() {
-    private lateinit var view:GLSurfaceView
+    private lateinit var view:OfficeSurface
     private lateinit var stage:Stage
     private val color=lightColorScheme(
         primary=Color(0xff155743),onPrimary=Color.White,
@@ -53,7 +59,7 @@ class MainActivity:ComponentActivity() {
     private var sound by mutableStateOf(false)
     private fun photo(){
         if(view.width<=0 || view.height<=0)return
-        val image=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+        val image=createBitmap(view.width,view.height)
         fun result(ok:Boolean)=runOnUiThread{
             Toast.makeText(this,if(ok)"Saved to Pictures / Monster Office" else "Couldn’t save this photo",Toast.LENGTH_SHORT).show()
         }
@@ -86,6 +92,17 @@ class MainActivity:ComponentActivity() {
     private var paused by mutableStateOf(false)
     private var revision by mutableIntStateOf(0)
     private fun play(f:Stage.()->Unit){view.queueEvent{stage.f()};view.requestRender()}
+    override fun onKeyDown(keyCode:Int,event:KeyEvent):Boolean{
+        if(event.hasNoModifiers() && keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_5){
+            play{floor(keyCode-KeyEvent.KEYCODE_0-1)}
+            return true
+        }
+        if(keyCode in listOf(KeyEvent.KEYCODE_PLUS,KeyEvent.KEYCODE_EQUALS,KeyEvent.KEYCODE_MINUS)){
+            play{move(0f,0f,0f,0f,if(keyCode==KeyEvent.KEYCODE_MINUS).82f else 1.22f)}
+            return true
+        }
+        return super.onKeyDown(keyCode,event)
+    }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -97,7 +114,7 @@ class MainActivity:ComponentActivity() {
             if(sound)tones.value.startTone(if(event=="lift")ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_ACK,140)
         }}
         stage.reduced=!ValueAnimator.areAnimatorsEnabled()
-        view=GLSurfaceView(this).apply {
+        view=OfficeSurface(this).apply {
             setEGLContextClientVersion(3)
             setEGLConfigChooser(8,8,8,8,24,0)
             preserveEGLContextOnPause=true
@@ -112,6 +129,20 @@ class MainActivity:ComponentActivity() {
                 return true
             }
         })
+        var tapPoint:Point?=null
+        view.setOnClickListener {
+            val point=tapPoint
+            tapPoint=null
+            play{if(point!=null)tap(point.x,point.z) else if(level<0)floor(1) else if(who!="")select(who)}
+        }
+        view.setOnGenericMotionListener{_,event->
+            if(event.action!=MotionEvent.ACTION_SCROLL)false
+            else {
+                val factor=1.14f.pow(event.getAxisValue(MotionEvent.AXIS_VSCROLL))
+                play{move(0f,0f,0f,0f,factor)}
+                true
+            }
+        }
         view.setOnTouchListener { _,e->
             detector.onTouchEvent(e)
             val a=e.x;val b=e.y
@@ -125,17 +156,28 @@ class MainActivity:ComponentActivity() {
                 MotionEvent.ACTION_POINTER_DOWN->delta=100f
                 MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{
                     val tap=delta<10 && !editing && e.actionMasked==MotionEvent.ACTION_UP
-                    play{release(a,b);if(tap)tap(a,b)}
+                    play{release(a,b)}
+                    if(tap){tapPoint=Point(a,b);view.performClick()}
                 }
             }
             x=a;y=b;true
         }
         setContent {
+            val frozen=paused
+            SideEffect{
+                val mode=if(frozen)GLSurfaceView.RENDERMODE_WHEN_DIRTY else GLSurfaceView.RENDERMODE_CONTINUOUSLY
+                if(view.renderMode!=mode)view.renderMode=mode
+            }
             MaterialTheme(colorScheme=color,motionScheme=MotionScheme.expressive()){
                 val info by remember { WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this) }.collectAsState(null)
                 val hinge=info?.displayFeatures?.filterIsInstance<FoldingFeature>()?.firstOrNull{it.isSeparating}
                 Surface(Modifier.fillMaxSize()) {
                     BoxWithConstraints(Modifier.safeDrawingPadding()){
+                        var reset by remember{mutableStateOf(false)}
+                        if(reset)AlertDialog(onDismissRequest={reset=false},title={Text("Restore furniture?")},
+                            text={Text("Return all pieces on this floor to their starting positions. Everyone keeps their seat.")},
+                            confirmButton={TextButton(onClick={reset=false;play{restorePositions()}}){Text("Restore")}},
+                            dismissButton={TextButton(onClick={reset=false}){Text("Cancel")}})
                         var menu by remember{mutableStateOf(false)}
                         var casting by remember{mutableStateOf(false)}
                         var activities by remember{mutableStateOf(false)}
@@ -157,7 +199,7 @@ class MainActivity:ComponentActivity() {
                         Column(Modifier.fillMaxSize().padding(end=if(wide)size+24.dp else 0.dp,
                             bottom=if(wide)0.dp else if(table)foldHeight+24.dp else panelHeight)){
                             Row(Modifier.fillMaxWidth().padding(horizontal=pad,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-                                Text(if(this@BoxWithConstraints.maxWidth<480.dp)"Office" else "Monster Office",
+                                Text(if(this@BoxWithConstraints.maxWidth<480.dp)"Office" else "Monster Office",maxLines=1,
                                     style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Black,modifier=Modifier.weight(1f))
                                 TextButton(onClick={play{floor(-1)}}){Text("All floors")}
                                 FilledTonalButton(onClick={paused=!paused;val p=paused;play{this.paused=p}},contentPadding=PaddingValues(horizontal=14.dp)){Text(if(paused)"Play" else "Pause")}
@@ -190,7 +232,7 @@ class MainActivity:ComponentActivity() {
                             val team=remember(level,revision){art.floors.flatMapIndexed { i,f-> if(i==level||level<0)f.seats.mapNotNull{art.cast[it.who]} else emptyList() }}
                             @Composable fun tile(m:Monster,invite:Boolean=false){
                                     val bitmap=remember(m.id){
-                                        Bitmap.createBitmap(168,168,Bitmap.Config.ARGB_8888).apply{
+                                        createBitmap(168,168).apply{
                                             copyPixelsFromBuffer(ByteBuffer.wrap(assets.open(m.id+".rgba").use{it.readBytes()}))
                                         }.asImageBitmap()
                                     }
@@ -236,10 +278,13 @@ class MainActivity:ComponentActivity() {
                                 note!=""->note
                                 else->m?.line?:"Tap a floor to visit."},style=MaterialTheme.typography.bodyMedium)
                             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                if(editing)FilledTonalButton(onClick={reset=true}){Text("Restore furniture")}
+                                else {
                                 Button(enabled=m!=null && !editing,onClick={paused=false;play{cheer()}},contentPadding=PaddingValues(horizontal=14.dp)){Text(if(m?.trick.isNullOrEmpty())"Cheer" else "Perform")}
                                 FilledTonalButton(enabled=m!=null && level>=0 && !editing,onClick={
                                     val dest=(level+1)%art.floors.size;paused=false;play{send(dest)}
                                 }){Text("Elevator")}
+                                }
                                 TextButton(enabled=level>=0,onClick={editing=!editing;val e=editing;play{edit=e}}){Text(if(editing)"Done" else "Edit")}
                             }
                             if(level>=0 && !editing){

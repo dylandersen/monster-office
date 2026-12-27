@@ -1,4 +1,4 @@
-import { Color,InstancedMesh,MeshLambertMaterial,Object3D,SphereGeometry,RoundedBoxGeometry } from '../3d/vendor/stage-runtime.js';
+import { Color,InstancedMesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,SphereGeometry,RoundedBoxGeometry } from '../3d/vendor/stage-runtime.js';
 import { monsters } from '../avatar/monsters.js';
 import { pitch,cab } from './floors.js';
 
@@ -10,6 +10,8 @@ export function theater(scene){
     const m=new InstancedMesh(g,material,512);
     m.frustumCulled=false;m.count=0;scene.add(m);return m;
   });
+  const shadows=new InstancedMesh(batches[0].geometry,new MeshBasicMaterial({color:0x352839,transparent:true,opacity:.23,depthWrite:false}),12);
+  shadows.frustumCulled=false;shadows.count=0;scene.add(shadows);
   const o=new Object3D(),ink=new Color();
   function paint(which,c,x,y,z,w,h=w,d=w,angle=0,roll=0,tilt=0){
     const m=batches[which];
@@ -18,6 +20,17 @@ export function theater(scene){
     m.setMatrixAt(m.count,o.matrix);m.setColorAt(m.count++,ink.set(c));
   }
   const ball=(...a)=>paint(0,...a),box=(...a)=>paint(1,...a);
+  function ground(actor,seat,dance){
+    if(shadows.count>=12)return;
+    const r=1.53-.21*Math.max(0,actor.model.position.y-seat.y);
+    o.position.set(seat.x,seat.y+.042,seat.z);o.rotation.set(0,0,0);o.scale.set(r,.021,r*.72);o.updateMatrix();
+    shadows.setMatrixAt(shadows.count++,o.matrix);
+    if(dance!=null){
+      const step=actor.index*1.3+dance*7;
+      for(const side of [-1,1])ball(monsters[actor.id].colors[1],seat.x+side*(.36+.09*Math.sin(step)),
+        seat.y+.126+Math.max(0,side*Math.sin(step))*.25,seat.z+.15+side*.18*Math.cos(step),.36,.22,.4);
+    }
+  }
   function walk(actor,seat,time){
     const id=actor.id,c=monsters[id].colors[1];
     const {x,z,yaw:a}=seat,base=actor.model.position.y;
@@ -39,8 +52,8 @@ export function theater(scene){
   }
   const party=(actor,t)=>cake({ball,box},actor,t);
   return {
-    walk,party,ball,box,
-    begin(){for(const m of batches)m.count=0},
+    walk,ground,party,ball,box,
+    begin(){shadows.count=0;for(const m of batches)m.count=0},
     lift(levels,pose,time){
       for(let i=0;i<levels;i++){
         const y=i*pitch;
@@ -67,11 +80,12 @@ export function theater(scene){
       }
     },
     end(){
+      if(shadows.count)shadows.instanceMatrix.needsUpdate=true;
       for(const m of batches)if(m.count){
         m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;
       }
     },
-    dispose(){for(const m of batches){m.removeFromParent();m.geometry.dispose();m.dispose()}material.dispose()}
+    dispose(){shadows.removeFromParent();shadows.material.dispose();shadows.dispose();for(const m of batches){m.removeFromParent();m.geometry.dispose();m.dispose()}material.dispose()}
   };
 }
 export function cake({ball,box},actor,t){

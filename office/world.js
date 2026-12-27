@@ -1,6 +1,7 @@
 import { officeLife } from './life.js';
+import { rounds } from './rounds.js';
 import {
-  Box3, Group, DepthTexture, DirectionalLight, HemisphereLight,
+  Box3, Matrix4, Group, DepthTexture, DirectionalLight, HemisphereLight,
   Mesh, NearestFilter, OrthographicCamera, PCFShadowMap,
   PlaneGeometry, Raycaster, Scene, ShaderMaterial, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from '../3d/vendor/stage-runtime.js';
@@ -11,9 +12,10 @@ import { furnish } from './furniture.js';
 import { seatsFor, floorScale } from './layout.js';
 
 import {theater} from './theater.js';
-import {journey,tripPose} from './transit.js';
+import {journey,tripPose,delivery} from './transit.js';
 import {levels,pitch as floorHeight} from './floors.js';
 import {fixtures} from './fixtures.js';
+import {formation} from './formation.js';
 import {ensemble} from './ensemble.js';
 import {effect} from './sound.js';
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
@@ -52,14 +54,17 @@ function backdrop(renderer, scene, camera, pickup) {
     minFilter: NearestFilter, magFilter: NearestFilter,
   });
   const layer = new Mesh(new PlaneGeometry(2,2), new ShaderMaterial({
-    uniforms: { dusk:{value:0},photo: {value: target.texture}, depthMap: {value: target.depthTexture} },
+    uniforms: { inverseView:{value:new Matrix4()}, phase:{value:0}, roomIndex:{value:1}, dusk:{value:0},photo: {value: target.texture}, depthMap: {value: target.depthTexture} },
     vertexShader: `
       varying vec2 coord;
       void main() { coord = uv; gl_Position = vec4(position.xy, 0., 1.); }
     `,
     fragmentShader: `
       varying vec2 coord;
-      uniform float dusk;
+      uniform float dusk,roomIndex,phase;
+      uniform mat4 inverseView;
+      float lightPool(vec2 p,float spread){return exp(-dot(p,p)*spread);}
+      float hash(vec2 p){ return fract(sin(dot(p,vec2(74.17,11.37)))*78361.53); }
       uniform sampler2D photo;
       uniform highp sampler2D depthMap;
       void main() {
@@ -68,9 +73,35 @@ function backdrop(renderer, scene, camera, pickup) {
         gl_FragColor.rgb /= max(gl_FragColor.a, .001);
         vec3 rgb=gl_FragColor.rgb;
         float warm=smoothstep(.52,.93,rgb.r)*smoothstep(.04,.3,rgb.r-rgb.b);
-        vec3 night=rgb*vec3(.34,.38,.60)+vec3(.018,.019,.051);
-        night+=vec3(.55,.28,.08)*warm;
-        gl_FragColor.rgb=mix(rgb,night,dusk);
+        if(dusk>.001){
+          vec3 point=(inverseView*vec4(coord*2.-1.,gl_FragDepth*2.-1.,1.)).xyz;
+          float floorId=roomIndex<0.?floor((point.y+1.)/13.2):roomIndex;
+          float y=point.y-(roomIndex<0.?floorId*13.2:0.);
+          vec3 night=rgb*vec3(.33,.41,.68)+vec3(.012,.019,.043);
+          night+=vec3(.66,.36,.12)*warm;
+          // Soft pools around the hanging lamps, bench lights and dance deck.
+          vec2 p=point.xz;
+          float amber=lightPool(p-vec2(-4.,-6.),.017)+lightPool(p-vec2(20.,5.),.022);
+          if(floorId>3.5){
+            amber=lightPool(p-vec2(-10.,-5.),.028)+lightPool(p-vec2(10.,-8.),.029);
+            float area=lightPool(p-vec2(6.,-1.),.006);
+            vec2 drift=vec2(sin(phase*.71),cos(phase*.77))*3.;
+            night+=area*(vec3(.08,.20,.24)*lightPool(p-vec2(8.,-1.)+drift,.027)+
+                         vec3(.27,.06,.11)*lightPool(p-vec2(2.,.7)-drift,.028));
+            if(y>4.8 && p.y< -11. && p.y> -13. && rgb.r>.41)
+              night+=rgb*vec3(.96,.62,.28);
+          }else if(floorId>2.5){
+            night+=vec3(.02,.19,.16)*lightPool(p-vec2(-3.,-2.),.029);
+          }
+          night+=rgb*vec3(.51,.32,.17)*amber;
+          if(gl_FragColor.a<.002){
+            vec2 cell=coord*vec2(35.,23.);
+            float rnd=hash(floor(cell));
+            vec2 d=fract(cell)-.16-.68*vec2(rnd,hash(floor(cell)+9.));
+            float star=step(.76,rnd)*(1.-smoothstep(.013,.048,length(d)))*(.66+.33*sin(phase*1.7+139.*rnd));
+            gl_FragColor=vec4(1.,.92,.72,star*dusk);
+          }else gl_FragColor.rgb=mix(rgb,night,dusk);
+        }
         #include <colorspace_fragment>
         gl_FragColor.rgb *= gl_FragColor.a;
       }
@@ -85,13 +116,14 @@ function backdrop(renderer, scene, camera, pickup) {
     target.setSize(width, height);
     renderer.shadowMap.needsUpdate = first;
     first = false;
+    layer.material.uniforms.inverseView.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
     renderer.setRenderTarget(target);
     renderer.render(room,camera);
     renderer.setRenderTarget(null);
   }
   return {
     capture,
-    light(night){layer.material.uniforms.dusk.value=night},
+    light(night,time){layer.material.uniforms.dusk.value=night;layer.material.uniforms.phase.value=time},
     pick(ray) {
       // Instanced meshes keep the original furniture ID on each occurrence.
       // Ignore transparent contact shadows and the fixed architectural shell.
@@ -103,6 +135,7 @@ function backdrop(renderer, scene, camera, pickup) {
     },
     setLayout(items,floor,building) {
       clear?.();
+      layer.material.uniforms.roomIndex.value=floor;
       sun.castShadow=!building;
       if(building){
         const remove=building.map(({items},i)=>{
@@ -146,6 +179,22 @@ export function createWorld(canvas, onProject, onError, onVisit) {
   const cast=ensemble(show);
   let floor=1,building,trip,rideTime=0,cycle=0,follow,photo,lastPhase,itinerary;
   let weather=0,clock=0,props=[],lastNight=-1;
+  let errands,retry=0;
+  let troupe,danceTime=0,nextDance=0;
+  const dancing=new Set();
+  function endDance(){
+    for(const el of dancing){el.style.translate='';el.classList.remove('away')}
+    dancing.clear();troupe=null;cast.reset();
+  }
+  function perform(number){
+    life.reset();endDance();
+    if(floor===4 && number===0){
+      troupe=formation(items,plan);
+      danceTime=0;nextDance=elapsed+53;
+    }
+    if(!troupe)cast.perform(number);
+    effect('cheer');invalidate();
+  }
   const hands=createHands(scene);
   const life=officeLife(scene,canvas,screen,onVisit);
 
@@ -287,7 +336,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       rebuild=true;
       cameraChanged=true;
     }
-    if(plan!==next)cast.reset();
+    if(plan!==next)endDance();
     plan=next;
     for (const [id,actor] of crew) {
       if (!plan.some((p,i)=>p && key(p,i)===id)) {
@@ -309,6 +358,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
   // The lifted object uses the same camera, meshes and lights as the room.
   // Invalidate the cached room only on pickup/drop, never on pointer movement.
   function grab({obj,id,index},x,y) {
+    if(troupe)endDance();
     if(obj) life.reset();
     release();
     const move=carried={obj,id,index,x:0,z:0};
@@ -376,8 +426,10 @@ export function createWorld(canvas, onProject, onError, onVisit) {
 
   function setFloor(index,rooms,visit){
     itinerary=visit;
-    life.reset();trip=null;rideTime=0;follow=null;cast.reset();
+    life.reset();trip=null;rideTime=0;follow=null;endDance();nextDance=elapsed+22;
+    errands?.dispose();retry=0;
     building=index<0?rooms:null;floor=index;items=null;
+    errands=building?rounds(scene,building):null;
     Object.assign(view,home,building?{pitch:.225,yaw:.19}:null);
     const next=building?{items:[],people:rooms.flatMap(r=>r.people)}:rooms[index];
     populate(next.people,next.items);
@@ -391,12 +443,14 @@ export function createWorld(canvas, onProject, onError, onVisit) {
     const start=cycle++%building.length;
     for(let j=0;j<building.length;j++){
       const from=(start+j)%building.length,to=(from+1)%building.length;
+      if(errands.occupied(from) || errands.occupied(to))continue;
       const r=building[from];
       for(let k=1;k<=r.people.length;k++){
         const index=(r.people.length-k+cycle-1)%r.people.length;
         const absolute=index+building.slice(0,from).reduce((n,r)=>n+r.people.length,0);
         if(!r.people[index] || r.people[index].spot || cast.reserved(absolute,r.people[index]))continue;
         trip=journey(building,from,index,to,cycle%2===0);
+        if(trip?.host && cast.reserved(trip.host.index,plan[trip.host.index]))trip=null;
         if(trip){
           trip.actor=index+building.slice(0,from).reduce((sum,r)=>sum+r.people.length,0);
           rideTime=0;
@@ -411,19 +465,28 @@ export function createWorld(canvas, onProject, onError, onVisit) {
     lastTime = now;
     elapsed += dt;
     if (cameraChanged) updateCamera();
-    if(!building)life.tick(dt,plan,carried,cast.reserved);
+    const gather=floor===4 && elapsed>nextDance && !carried && !troupe;
+    if(gather && !plan.some((p,i)=>p && life.busy(i)))perform(0);
+    if(troupe){
+      const was=danceTime;
+      danceTime+=dt;
+      if(was<troupe.start && danceTime>=troupe.start)cast.perform(0);
+      if(danceTime>=troupe.finish)endDance();
+    }else if(!building)life.tick(dt,plan,carried,(i,p)=>gather || cast.reserved(i,p));
     if(trip && (rideTime+=dt)>trip.duration){
       trip=null;
       if(itinerary){itinerary.returnHome();return}
       startRide();
     }
+    if(building && !trip && dt && (retry-=dt)<=0){retry=1.5;startRide()}
+    errands?.tick(dt,trip,cast.reserved);
     const passenger=trip && tripPose(trip,rideTime);
     show.begin();
     show.lift(building?.length??1,passenger,elapsed);
     if(passenger?.kind==='ride' && lastPhase!=='ride')effect('lift');
     lastPhase=passenger?.kind;
     const night=clock===0?clamp(.5-.69*Math.cos(elapsed*.038),0,1):clock===2?1:0;
-    room.light(night);
+    room.light(night,elapsed);
     if(Math.abs(lastNight-night)>.015){
       canvas.closest('#space')?.style.setProperty('--night',night.toFixed(2));
       lastNight=night;
@@ -440,7 +503,8 @@ export function createWorld(canvas, onProject, onError, onVisit) {
         show.ball(rain?0x91bfce:0xfff9ed,x,y,z,rain?.048:.14,rain?.62:.14,rain?.048:.14);
       }
     }
-    if(!carried)cast.tick(dt,crew,a=>a.index===trip?.actor||life.busy(a.index),floor);
+    if(!carried && (!troupe || (danceTime>=troupe.start && danceTime<=troupe.start+5.6)))
+      cast.tick(dt,crew,a=>a.index===trip?.actor || a.index===trip?.host?.index || errands?.busy(a.index) || life.busy(a.index) || (troupe && !troupe.cast.has(a.index)),floor);
     hands.begin();
     if(carried)movingHands.begin();
     for (const actor of crew.values()) {
@@ -448,7 +512,9 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       const rider=carried?.obj?.id===seat.owner;
       const lifted=carried?.id===actor.id;
       const visitor=trip?.actor===actor.index;
-      const moving=visitor || !!life.location(actor.index);
+      const dancer=troupe?.pose(actor.index,danceTime);
+      const errand=errands?.location(actor.index);
+      const moving=visitor || !!dancer || !!errand || !!life.location(actor.index);
       if(moving) {
         actor.model.visible=true;
       } else if(actor.wasMoving) level(actor);
@@ -460,13 +526,28 @@ export function createWorld(canvas, onProject, onError, onVisit) {
         seat=lifted?carried.seat:{...seat,x:seat.x+carried.x,z:seat.z+carried.z};
       }
       actor.model.rotation.set(0,0,0);
-      if(visitor)seat=passenger;
+      if(dancer){
+        const [sx,sy]=screen(dancer.x,dancer.y+.8,dancer.z);
+        const el=document.querySelector('.seat[data-index="'+actor.index+'"]'),home=points[actor.index];
+        if(el && home){
+          el.style.translate=(sx-home.x)+'px '+(sy-home.y)+'px';
+          dancing.add(el);el.classList.add('away');
+        }
+        seat=dancer;
+      }else if(visitor)seat=passenger;
+      else if(errand)seat=errand;
       else if(!lifted && !building) seat=life.pose(actor,seat);
       seatActor(actor,seat,dt);
+      errands?.animate(actor);
       if(!lifted && !building) life.animate(actor);
-      if(!lifted && (seat.walking || (!building && moving && !seat.atStop && !seat.falling && seat.y<.19))) show.walk(actor,seat,elapsed);
-      if(visitor && seat.kind==='visit')show.party(actor,seat.phase);
-      const performing=!moving && !lifted && !rider && !life.busy(actor.index) && cast.act(actor);
+      if(!lifted && (seat.walking || (!building && !dancer && moving && !seat.atStop && !seat.falling && seat.y<.19))) show.walk(actor,seat,elapsed);
+      const receiving=passenger?.kind==='visit' && (visitor || actor.index===trip.host?.index);
+      if(receiving)delivery(show,actor,trip,passenger,visitor);
+      const performing=(!moving || (dancer && danceTime>=troupe.start && danceTime<=troupe.start+5.6)) && !lifted && !rider && !life.busy(actor.index) && !errands?.busy(actor.index) && cast.act(actor);
+      if(dancer && !dancer.walking && dancer.y===0){
+        actor.model.position.y+=.095;
+        show.ground(actor,seat,elapsed);
+      }else if(seat.walking || (!building && moving && !seat.atStop && seat.y<.19))show.ground(actor,seat);
       if(follow===actor.id && moving && dt){
         const [px,py]=screen(seat.x,seat.y+.81,seat.z);
         if(Math.hypot(px-width/2,py-height/2)>3) {
@@ -493,8 +574,8 @@ export function createWorld(canvas, onProject, onError, onVisit) {
   return {
     populate, grab, moveTo, release,setFloor,
     photograph(fn){photo=fn;invalidate()},
-    celebrate(id){life.reset();cast.cue(id);effect('cheer');invalidate()},
-    perform(number){life.reset();cast.perform(number);effect('cheer');invalidate()},
+    celebrate(id){life.reset();endDance();nextDance=elapsed+24;cast.cue(id);effect('cheer');invalidate()},
+    perform,
     climate(sky,mode){weather=sky;clock=mode;invalidate()},
     follow(id){follow=id},
     floorAt(x,y){
@@ -512,7 +593,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       canvas.removeEventListener('webglcontextrestored', aim);
       for (const actor of crew.values()) actor.dispose();
       crew.clear();
-      show.dispose();life.dispose(); room.dispose(); hands.dispose();
+      errands?.dispose();show.dispose();life.dispose(); room.dispose(); hands.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

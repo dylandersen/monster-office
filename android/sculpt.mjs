@@ -1,3 +1,5 @@
+import {bakeBreaks} from './breaks.mjs';
+import {formation} from '../office/formation.js';
 import {cake} from '../office/theater.js';
 import {themes,favorites,ensemble,sceneNames} from '../office/ensemble.js';
 import {SoftwareRenderer} from "../3d/software.js";
@@ -29,7 +31,7 @@ function geometry(g) {
   const {position:p,normal:n,pigment:c}=g.attributes;
   const vertices=new Float32Array(p.count*10);
   for(let i=0;i<p.count;i++)vertices.set([p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i),
-    c?.getX(i)??1,c?.getY(i)??1,c?.getZ(i)??1,c?.getW(i)??0],i*10);
+    c?.getX(i)??g.attributes.color?.getX(i)??1,c?.getY(i)??g.attributes.color?.getY(i)??1,c?.getZ(i)??g.attributes.color?.getZ(i)??1,c?.getW(i)??0],i*10);
   const indices=g.index?Uint32Array.from(g.index.array):Uint32Array.from({length:p.count},(_,i)=>i);
   writeFileSync(out+meshes.length+".mesh",Buffer.concat([Buffer.from(vertices.buffer),Buffer.from(indices.buffer)]));
   const id=meshes.push([vertices.byteLength,indices.length])-1;
@@ -49,6 +51,8 @@ function choreography(name,stage){
     function sample(span){
       const figures=[];
       const prop=mesh=>(ink,x,y,z,w,h=w,d=w,turn=0,roll=0,tilt=0)=>{
+        if(Math.max(w,h,d)>6 || ![x,y,z,w,h,d].every(Number.isFinite))
+          throw Error('Invalid prop in '+name+' at frame '+i);
         if(w>0 && h>0 && d>0)figures.push([mesh,...new Color(ink).toArray(),x,y,z,w,h,d,turn,roll,tilt]);
       };
       const show={ball:prop(ball),box:prop(box),party:(actor,t)=>cake(show,actor,t)};
@@ -120,6 +124,18 @@ const floors=levels.map((name,index)=>{
   write('floor'+index+'.json',Object.fromEntries(groups));
   return {name,items,seats,events:events[index]};
 });
+// Reversible, collision-checked walk onto the roof rug for the default layout.
+const roof=floorRoom(4);
+const troupe=formation(roof.items,roof.people);
+const dancers=[...troupe.cast.keys()].map(index=>{
+  const frames=Array.from({length:Math.ceil(troupe.finish*30)+1},(_,frame)=>{
+    const p=troupe.pose(index,frame/30);
+    return [p.x,p.y,p.z,p.yaw,Number(!!p.walking)];
+  });
+  return {index,frames};
+});
+write('dance.json',{start:troupe.start,finish:troupe.finish,dancers});
+bakeBreaks(out,geometry);
 write('office.json',{meshes,cast,floors,box,ball});
 
 // Plain data so the JVM regression can exercise actual room geometry without Android.

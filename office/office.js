@@ -102,6 +102,13 @@ function persist(){
     localStorage.setItem(store,JSON.stringify(rooms[1]));
   }catch{}
 }
+// Materialize a migrated building once. Keep older storage keys and avoid
+// overwriting an unreadable archive before the owner makes an edit.
+if(!data) {
+  try {
+    if(!localStorage.getItem(archive))localStorage.setItem(archive,JSON.stringify({version:6,rooms}));
+  }catch{}
+}
 function switchFloor(index,visit){
   if(drag || !Number.isInteger(index) || index>=levels.length || index< -1 || (index<0 && !world))return;
   const tower=index<0;

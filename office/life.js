@@ -121,69 +121,72 @@ function traveler(scene,canvas,screen,onVisit) {
       return guest?point:seat;
     },
 
-    animate(actor) {
-      if(!trip) return;
-      const guest=actor.index===trip.index;
-      if(!guest && actor.index!==trip.partner) return;
-      const {action,hold}=trip;
-      const t=point.phase;
-      const model=actor.model;
-      if(guest && point.falling) {
-        model.rotation.z=point.roll;
-        model.scale.y*=1-point.squash;
-        model.scale.x*=1+point.squash*.55;
-        return;
-      }
-      if(!point.atStop) {
-        if(guest) model.rotation.z=Math.sin(elapsed*8.9)*.092;
-        return;
-      }
-      const weight=Math.min(1,t*2,(hold-t)*2);
-      const direction=trip.flair<.5?-1:1;
-      if(action==='mirror') {
-        const beat=Math.sin((t-(guest?0:.43))*5);
-        model.rotation.z=direction*weight*beat*(guest?.39:-.32);
-        model.scale.y*=1+weight*.09*beat;
-      } else if(action==='hiccup') {
-        const pulse=Math.max(0,Math.sin((t-.4)*(5+trip.flair)))**5;
-        model.position.y+=weight*.56*pulse;
-        model.rotation.x=-weight*.36*pulse;
-        model.scale.y*=1+weight*.19*pulse;
-      } else if(action==='spin') {
-        const f=Math.max(0,Math.min(1,(t-.85)/2.25));
-        model.rotation.y+=direction*2*Math.PI*(trip.flair>.65?3:2)*f*f*(3-2*f);
-        model.rotation.z=weight*.26*Math.sin(t*10);
-        model.position.y+=Math.sin(f*Math.PI)*.47;
-      } else if(action==='sneeze') {
-        const h=Math.max(0,1-Math.abs(t-1.9)/.32);
-        model.rotation.x=weight*(t<1.6?-.33:.52*h);
-        model.position.y+=.34*h;
-        actor.body.material.uniforms.opening.value.multiplyScalar(1-h);
-      } else if(action==='juggle') {
-        model.rotation.z=weight*.13*Math.sin(t*7);
-        model.rotation.x=-weight*.21;
-      } else if(trip.partner>=0) {
-        const speaking=guest?t<1.85:t>1.95;
-        model.rotation.x=weight*Math.sin(t*(speaking?10:4))*(speaking?.13:.065);
-        if(action==='compliment' && t>1.85) model.rotation.z=weight*Math.sin((t-1.85)*3)*.16;
-        if(action==='laugh' && t>1.9) model.position.y+=weight*Math.abs(Math.sin(t*13))*.18;
-      } else if(action==='sleep'||action==='meditate') {
-        actor.body.material.uniforms.opening.value.multiplyScalar(1-.94*weight);
-        model.rotation.z=weight*(action==='sleep'?.43:.025);
-        model.scale.y*=1+weight*(.035*Math.sin(t*3)-(action==='sleep'?.18:0));
-        if(action==='meditate') model.position.y+=weight*(.16+.08*Math.sin(t*3));
-      } else if(action==='dance'||action==='stretch') {
-        const beat=Math.sin(t*(action==='dance'?7:2));
-        model.rotation.z=weight*beat*.32;
-        if(action==='dance') model.position.y+=weight*Math.abs(beat)*.27;
-        else model.scale.y*=1+.18*weight;
-      } else {
-        model.rotation.x=weight*(action==='sniff'?.38:.14)*Math.sin(t*4);
-        if(action==='idea' && t>1.7) model.position.y+=Math.max(0,1-((t-2.05)/.35)**2)*.35;
-        if(action==='book'||action==='sketch') model.rotation.y+=weight*Math.sin(t*4)*.15;
-      }
-    },
+    animate(actor){animateBreak(actor,trip,point,elapsed)},
   };
+}
+
+export function animateBreak(actor,trip,point,elapsed){
+  if(!trip) return;
+  const guest=actor.index===trip.index;
+  if(!guest && actor.index!==trip.partner) return;
+  const {action,hold}=trip;
+  const t=point.phase;
+  const model=actor.model;
+  if(guest && point.falling) {
+    model.rotation.z=point.roll;
+    model.scale.y*=1-point.squash;
+    model.scale.x*=1+point.squash*.55;
+    return;
+  }
+  if(!point.atStop) {
+    if(guest) model.rotation.z=Math.sin(elapsed*8.9)*.092;
+    return;
+  }
+  const weight=Math.min(1,t*2,(hold-t)*2);
+  const direction=trip.flair<.5?-1:1;
+  if(action==='mirror') {
+    const beat=Math.sin((t-(guest?0:.43))*5);
+    model.rotation.z=direction*weight*beat*(guest?.39:-.32);
+    model.scale.y*=1+weight*.09*beat;
+  } else if(action==='hiccup') {
+    const pulse=Math.max(0,Math.sin((t-.4)*(5+trip.flair)))**5;
+    model.position.y+=weight*.56*pulse;
+    model.rotation.x=-weight*.36*pulse;
+    model.scale.y*=1+weight*.19*pulse;
+  } else if(action==='spin') {
+    const f=Math.max(0,Math.min(1,(t-.85)/2.25));
+    model.rotation.y+=direction*2*Math.PI*(trip.flair>.65?3:2)*f*f*(3-2*f);
+    model.rotation.z=weight*.26*Math.sin(t*10);
+    model.position.y+=Math.sin(f*Math.PI)*.47;
+  } else if(action==='sneeze') {
+    const h=Math.max(0,1-Math.abs(t-1.9)/.32);
+    model.rotation.x=weight*(t<1.6?-.33:.52*h);
+    model.position.y+=.34*h;
+    actor.body.material.uniforms.opening.value.multiplyScalar(1-h);
+  } else if(action==='juggle') {
+    model.rotation.z=weight*.13*Math.sin(t*7);
+    model.rotation.x=-weight*.21;
+  } else if(trip.partner>=0) {
+    const speaking=guest?t<1.85:t>1.95;
+    model.rotation.x=weight*Math.sin(t*(speaking?10:4))*(speaking?.13:.065);
+    if(action==='compliment' && t>1.85) model.rotation.z=weight*Math.sin((t-1.85)*3)*.16;
+    if(action==='laugh' && t>1.9) model.position.y+=weight*Math.abs(Math.sin(t*13))*.18;
+  } else if(action==='sleep'||action==='meditate') {
+    actor.body.material.uniforms.opening.value.multiplyScalar(1-.94*weight);
+    model.rotation.z=weight*(action==='sleep'?.43:.025);
+    model.scale.y*=1+weight*(.035*Math.sin(t*3)-(action==='sleep'?.18:0));
+    if(action==='meditate') model.position.y+=weight*(.16+.08*Math.sin(t*3));
+  } else if(action==='dance'||action==='stretch') {
+    const beat=Math.sin(t*(action==='dance'?7:2));
+    model.rotation.z=weight*beat*.32;
+    if(action==='dance') model.position.y+=weight*Math.abs(beat)*.27;
+    else model.scale.y*=1+.18*weight;
+  } else {
+    model.rotation.x=weight*(action==='sniff'?.38:.14)*Math.sin(t*4);
+    if(action==='idea' && t>1.7) model.position.y+=Math.max(0,1-((t-2.05)/.35)**2)*.35;
+    if(action==='book'||action==='sketch') model.rotation.y+=weight*Math.sin(t*4)*.15;
+  }
+
 }
 
 function configure(actor,state) {

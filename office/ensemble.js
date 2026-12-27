@@ -108,7 +108,7 @@ export function ensemble(show){
         const size=k*(1-ease((t-2.7)/.38));
         show.box(0xffab4b,ox,oy,oz,.42*size,.61*size,.43*size,0,PI*u);
         show.box(0xffeed9,ox,oy+.31,oz,.21*size,.12*size,.23*size);
-        if(t>3.3 && t<4.85)star(a.x-.78,a.y+2.22,a.z+.79,sin((t-3.3)*2.02)*.69,0xffdf72);
+        if(t>3.3 && t<4.85)star(a.x-.78,a.y+2.22,a.z+.79,0xffdf72,sin((t-3.3)*2.02)*.69);
       }else signature(show,actor,t,'hammer');
       if(t>3.6)hop(t-3.6,.27);
     }else if(action==='shutter'){

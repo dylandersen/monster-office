@@ -1,6 +1,7 @@
 package office.monster
 
 import android.content.Context
+import androidx.core.content.edit
 import org.json.*
 import kotlin.math.*
 
@@ -33,11 +34,11 @@ class Art(val context:Context){
         },j.getJSONArray("events").mapObjects { e-> Event(e.getString("name"),e.getString("lead"),e.getInt("count")) })
     }
     fun save(){
-        val e=prefs.edit()
-        for(f in floors){
-            f.items.forEach { e.putFloat("${f.name}-${it.id}-x",it.at.x).putFloat("${f.name}-${it.id}-z",it.at.z) }
-            f.seats.forEachIndexed { i,s-> e.putString("${f.name}-seat-$i",s.who).putString("${f.name}-state-$i",s.state) }
+        prefs.edit {
+            for(f in floors){
+                f.items.forEach { putFloat("${f.name}-${it.id}-x",it.at.x).putFloat("${f.name}-${it.id}-z",it.at.z) }
+                f.seats.forEachIndexed { i,s-> putString("${f.name}-seat-$i",s.who).putString("${f.name}-state-$i",s.state) }
+            }
         }
-        e.apply()
     }
 }
