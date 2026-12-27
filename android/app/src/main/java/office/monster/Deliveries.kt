@@ -183,6 +183,7 @@ fun PayDay(d:Desk,r:Receipt){
                             Modifier.offset(y=if(i==1)(-6).dp else 8.dp).rotate((i-1)*12f).graphicsLayer{scaleX=scale.value;scaleY=scale.value},i<r.stars)
                     }
                 }
+                Miniatures(d,Exhibit(r.run.crew,mode,r.run.actions.size,"win"),Modifier.fillMaxWidth().height(123.dp))
                 if(r.previous>r.stars)Text("Best score saved · ${r.previous} stars",style=Tag,color=Muted)
                 Paper{
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)){

@@ -226,6 +226,11 @@ fun Shift(d:Desk,fold:Fold){
             }
         }
     }
+    @Composable fun helpers(h:Dp){
+        val mood=when{won->"win";feedback.isNotEmpty()->"oops";else->"work"}
+        Miniatures(d,Exhibit(run.crew,mode,run.actions.size,mood),
+            Modifier.fillMaxWidth().height(h))
+    }
     @Composable fun stats(){
         Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -271,16 +276,26 @@ fun Shift(d:Desk,fold:Fold){
             },{
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp),verticalArrangement=Arrangement.spacedBy(15.dp)){
                     header();prompt();stats();actions()
-                    Text("$name · ${job.letter.title}",style=Tag,color=mode.ink)
+                    helpers(if(fold.table)120.dp else 172.dp)
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
+                        Text(run.crew.joinToString(" & "){d.name(it)},style=Label,color=mode.ink)
+                        Text("   ·   +$allowance "+if(allowance==1)"move" else "moves",style=Tag,color=Muted)
+                    }
+                    Text(mode.detail(),style=Caption,color=mode.ink)
                 }
             })
         }else{
             val small=maxHeight<670.dp
+            val helperHeight=maxHeight-maxWidth-315.dp
             val compact=maxHeight<580.dp || LocalDensity.current.fontScale>1.26f
             Column(Modifier.fillMaxSize().then(if(compact)Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal=if(small)11.dp else 16.dp,vertical=if(small)6.dp else 13.dp),
                 verticalArrangement=Arrangement.spacedBy(if(small)7.dp else 12.dp)){
-                header();prompt();stats()
+                header();prompt()
+                if(!compact && !small && helperHeight>29.dp){
+                    helpers(helperHeight.coerceIn(68.dp,136.dp))
+                }
+                stats()
                 Box(if(compact)Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.weight(1f)){table()}
                 actions()
             }

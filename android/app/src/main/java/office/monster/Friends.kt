@@ -116,7 +116,7 @@ fun Friend(d:Desk){
     }){
         Paper(fill=t.paper){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(17.dp)){
-                Face(id,113.dp,Sheet,Modifier.rotate(-5f))
+                Miniatures(d,Exhibit(listOf(id)),Modifier.size(136.dp))
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Marker(m.family,t.ink)
                     Text(m.name,style=Head,color=Ink)

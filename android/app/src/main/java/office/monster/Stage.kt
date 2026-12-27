@@ -99,6 +99,11 @@ private class Batch(val mesh:Int,val shadow:Boolean,val stairs:Boolean,val count
 
 class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceView.Renderer {
     val floors=art.floors
+    var exhibit:Exhibit?=null
+    private var lastExhibit:Exhibit?=null
+    private var shownAt=0f
+    private var reaction=0f
+    private var mood=0f
     private val ball=art.data.getInt("ball")
     private val box=art.data.getInt("box")
     private val shadow=art.data.getInt("shadow")
@@ -289,6 +294,13 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
               frag=vec4(sqrt(min(c,vec3(.77))+b/(1.+3.*b)),1.);
             }
         """)
+        meshes=arrayOfNulls(art.data.getJSONArray("meshes").length())
+        if(exhibit!=null){
+            glEnable(GL_DEPTH_TEST)
+            glDepthFunc(GL_LEQUAL)
+            glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA)
+            return
+        }
         copy=program("""
             out vec2 uv;
             void main(){
@@ -338,7 +350,6 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         """)
         glUseProgram(copy)
         glUniform1i(glGetUniformLocation(copy,"depth"),1)
-        meshes=arrayOfNulls(art.data.getJSONArray("meshes").length())
         dusk=glGetUniformLocation(copy,"night")
         sky=glGetUniformLocation(copy,"sky")
         inverse=glGetUniformLocation(copy,"inverseView")
@@ -350,6 +361,7 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
     override fun onSurfaceChanged(gl:GL10?,w:Int,h:Int){
         width=w;height=h
         glViewport(0,0,w,h)
+        if(exhibit!=null)return
         glDeleteFramebuffers(1,cache,0);glDeleteTextures(2,textures,0)
         glGenFramebuffers(1,cache,0);glGenTextures(2,textures,0)
         glBindFramebuffer(GL_FRAMEBUFFER,cache[0])
@@ -398,6 +410,15 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         }
         glDisable(GL_BLEND);glDepthMask(true)
     }
+    private fun arm(rgb:FloatArray,ax:Float,ay:Float,az:Float,x:Float,y:Float,z:Float,diameter:Float=.18f){
+        val dx=x-ax;val dy=y-ay;val dz=z-az
+        val span=sqrt(dx*dx+dy*dy+dz*dz).coerceAtLeast(.001f)
+        setIdentityM(mat,0)
+        translateM(mat,0,(ax+x)*.5f,(ay+y)*.5f,(az+z)*.5f)
+        if(abs(dx)+abs(dz)>.0001f)rotateM(mat,0,acos((dy/span).coerceIn(-1f,1f))*57.29578f,dz,0f,-dx)
+        scaleM(mat,0,diameter,span+.12f,diameter)
+        draw(ball,rgb)
+    }
     private fun actor(m:Monster,p:Point,y:Float,angle:Float,scale:Float,walking:Boolean,desk:Boolean,state:String="idle",role:Int=-1,breakPose:Break?=null){
         val seed=m.id.hashCode()%83*.37f
         val t=if(reduced)seed else time+seed
@@ -425,9 +446,9 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         }
         val hop=if(act<.24f)0f else max(0f,sin((act-.24f)*10f))*wave
         val sway=.05f*sin(t*2f)+step*.11f+wave*.18f*sin(act*19f)
-        val base=y+hop*.75f+if(walking) (if(glider).4f+step*.15f else .11f+.17f*abs(step)) else 0f
+        val base=y+hop*.75f+reaction*.22f+if(walking) (if(glider).4f+step*.15f else .11f+.17f*abs(step)) else 0f
         glUniform4f(loc("spine"),sway+offset(0)+rhythm,.025f*cos(t*2f)+offset(1)+if(state=="reading").13f else 0f,.13f*sin(t*1.7f)+wave*.42f+offset(2), .13f*cos(beat*.5f)+sway+offset(3))
-        glUniform4f(loc("facePose"),m.eye,.021f*sin(t*1.3f)+offset(4),.013f*cos(t*1.43f)+offset(5),.35f*sin(4*t)+wave+offset(6))
+        glUniform4f(loc("facePose"),m.eye,.021f*sin(t*1.3f)+offset(4),.013f*cos(t*1.43f)+offset(5),.35f*sin(4*t)+wave+offset(6)+mood)
         glUniform4f(loc("proportions"),m.base,m.h,m.w,m.cx)
         glUniform1f(loc("blink"),if(live && m.trick=="flash" && abs(time-cue-2.6f)<.17f).05f else if(reduced)1f else (abs((t+60)%4.1f-2f)*11).coerceIn(.055f,1f))
         setIdentityM(mat,0);translateM(mat,0,p.x,base,p.z);rotateM(mat,0,angle*57.29578f,0f,1f,0f)
@@ -442,10 +463,10 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
             rotateM(mat,0,clip[9]*57.29578f,1f,0f,0f)
             rotateM(mat,0,clip[10]*57.29578f,0f,0f,1f)
         }
-        val stretch=(1+.025f*sin(2*t)+hop*.12f-wave*.1f)*(clip?.get(11)?:1f)
+        val stretch=(1+.025f*sin(2*t)+hop*.12f-wave*.1f+reaction*.12f)*(clip?.get(11)?:1f)
         scaleM(mat,0,scale,scale*stretch,scale)
         translateM(mat,0,0f,-m.base,0f)
-        draw(if(pixels*scale>69f)m.mesh else m.compact,white,1)
+        draw(if(exhibit!=null || pixels*scale>69f)m.mesh else m.compact,white,1)
         if(clip!=null){
             val ratio=scale/m.scale
             for(j in 0 until clip[12].toInt()){
@@ -689,10 +710,88 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         if(carried!=null || dragging!=null)art.save()
         carried=null;dragging=null
     }
+    private val colored=mutableMapOf<Int,FloatArray>()
+    private fun tint(hex:Int)=colored.getOrPut(hex){
+        FloatArray(3){i->(((hex ushr ((2-i)*8)) and 255)/255f).pow(2.1f)}
+    }
+    private val counter=Counter(ball,box){mesh,c,x,y,z,w,h,d,tilt,yaw,pitch->
+        setIdentityM(mat,0)
+        translateM(mat,0,x,y,z)
+        if(tilt!=0f)rotateM(mat,0,tilt*57.2958f,0f,0f,1f)
+        if(yaw!=0f)rotateM(mat,0,yaw*57.2958f,0f,1f,0f)
+        if(pitch!=0f)rotateM(mat,0,pitch*57.2958f,1f,0f,0f)
+        scaleM(mat,0,w,h,d)
+        draw(mesh,tint(c))
+    }
+    private fun drawStudio(scene:Exhibit){
+        glBindFramebuffer(GL_FRAMEBUFFER,0)
+        glClearColor(0f,0f,0f,0f)
+        glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+        glUseProgram(shader)
+        val group=scene.ids.size>1
+        val finish=scene.reaction=="win"
+        val aspect=width.toFloat()/max(1,height)
+        val half=max(if(group)1.56f else 1.51f,(if(group)3.29f else 1.55f)/aspect)
+        val hw=half*aspect
+        orthoM(vp,0,-hw,hw,-half,half,-15f,15f)
+        rotateM(vp,0,if(group)14f else 9f,1f,0f,0f)
+        translateM(vp,0,0f,if(group)-1.09f else -1.12f,0f)
+        glUniformMatrix4fv(loc("vp"),1,false,vp,0)
+        if(lastExhibit?.let{it.step!=scene.step || it.reaction!=scene.reaction || it.ids!=scene.ids}!=false)shownAt=time
+        lastExhibit=scene
+        val age=time-shownAt
+        val t=if(reduced)0f else time
+        val pulse=if(reduced)0f else sin(min(1f,age*2.2f)*PI.toFloat())
+        val space=min(hw*.51f,2.22f)
+        glEnable(GL_BLEND);glDepthMask(false)
+        for(i in scene.ids.indices){
+            val x=if(group)(i*2-1)*space else 0f
+            setIdentityM(mat,0)
+            translateM(mat,0,x,-.015f,.02f)
+            rotateM(mat,0,-90f,1f,0f,0f)
+            scaleM(mat,0,2.61f,2.64f,1f)
+            draw(shadow,white,4)
+        }
+        glDepthMask(true);glDisable(GL_BLEND)
+        for((i,id) in scene.ids.withIndex()){
+            val m=art.cast[id]?:continue
+            val sign=i*2-1
+            val x=if(group)sign*space else 0f
+            val u=(if(finish)t%1.48f else age)-i*.124f
+            val f=if(reduced || u<0f || u>1.07f || !finish && scene.step==0)0f else u
+            reaction=when{
+                scene.reaction=="oops"->-.67f*sin(f*2.92f)
+                f<.14f->-.54f*sin(f*22f)
+                else->max(0f,sin((f-.14f)*6.1f))*(if(finish)1.44f else .79f)
+            }
+            mood=if(finish).94f else if(scene.reaction=="oops")-.91f else pulse
+            val a=scene.angle+if(group)-sign*(.33f+.24f*sin(t*1.78f+i)+.22f*pulse) else .11f*sin(t*1.7f)
+            val measure=min((if(group)1.81f else 2.0f)/m.h,(if(group).93f else 1.16f)/m.w)
+            val hover=if(id in gliders).14f+sin(t*3+i)*.1f else 0f
+            actor(m,Point(x,0f),hover,a,measure,false,false,if(finish)"celebrating" else if(group)"listening" else "idle")
+            if(group){
+                for(side in listOf(-1,1)){
+                    val lift=if(finish).55f else .17f*max(0f,pulse)
+                    val u=side*min(m.w*measure*.85f,.64f)
+                    val v=.48f+lift+.12f*sin(5*t+side+i)+.23f*reaction
+                    val l=min(m.w*measure,.72f)*.68f
+                    val hx=x+cos(a)*u+sin(a)*l
+                    val hz=cos(a)*l-sin(a)*u
+                    val shoulder=(m.eye-m.base)*measure*.84f+reaction*.22f
+                    arm(m.rgb,x+cos(a)*u*.49f,hover+shoulder,-sin(a)*u*.49f,hx,hover+v,hz,.22f)
+                    part(ball,m.rgb,hx,hover+v,hz,.31f,.31f,.37f)
+                }
+            }
+        }
+        reaction=0f;mood=0f
+        if(group && scene.station!=null)counter.paint(scene.station,t,pulse,scene.step,finish)
+    }
+
     override fun onDrawFrame(gl:GL10?){
         val now=System.nanoTime()
         if(!paused && (!edit || ride!=null) && (!reduced || ride!=null))time+=min(.06f,(now-last)*1e-9f)
         last=now
+        exhibit?.let{drawStudio(it);return}
         if(outing?.advance(time)==false){outing=null;nextBreak=time+2.6f}
         if(time>next && ride==null && outing==null && !edit && onStage.isEmpty()){
             next=time+19f
