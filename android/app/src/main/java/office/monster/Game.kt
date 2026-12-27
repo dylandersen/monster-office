@@ -35,15 +35,15 @@ class Floor(val name:String,val items:List<Item>,val seats:List<Seat>) {
         val entry=Point(32f,10f)
         prev[entry]=null
         queue.add(entry)
-        val offsets=listOf(Point(1f,0f),Point(-1f,0f),Point(0f,1f),Point(0f,-1f))
+        val offsets=listOf(Point(.5f,0f),Point(-.5f,0f),Point(0f,.5f),Point(0f,-.5f))
         while(queue.isNotEmpty()){
             val p=queue.removeFirst()
-            if(p.distance(from)<3.1f && items.none { it!=seat.owner && it.blocks(p.mix(from,.5f),.45f) })
+            if(p.distance(from)<3.6f && items.none { it!=seat.owner && it.blocks(p.mix(from,.5f),.45f) })
                 return listOf(from)+generateSequence(p){ prev[it] }.toList()+Point(35.4f,10f)
             for(v in offsets){
                 val q=Point(p.x+v.x,p.z+v.z)
                 if(q in prev || q.x !in -22f..32f || abs(q.z)>14 || q.x>22 && q.z< -8) continue
-                if(items.any { it.blocks(q,.75f) }) continue
+                if(items.any { it.blocks(q,if(it.type=="desk" || it.type=="sofa").34f else .46f) }) continue
                 prev[q]=p
                 queue.add(q)
             }
@@ -53,13 +53,13 @@ class Floor(val name:String,val items:List<Item>,val seats:List<Seat>) {
 }
 
 class Trip(val start:Int,val end:Int,val seat:Seat,val dest:Seat,val out:List<Point>,val into:List<Point>) {
-    val up=(out.size-1)*.24f
+    val up=(out.size-1)*.14f
     val down=up+1.6f+abs(end-start)*1.25f
-    val finish=down+(into.size-1)*.24f
+    val finish=down+(into.size-1)*.14f
     fun point(time:Float):Point {
         if(time>=finish)return dest.at
         val path=if(time<up) out else into
-        val u=(if(time<up) time else time-down).coerceAtLeast(0f)/.24f
+        val u=(if(time<up) time else time-down).coerceAtLeast(0f)/.14f
         val i=floor(u).toInt().coerceIn(0,path.size-2)
         return path[i].mix(path[i+1],(u-i).coerceIn(0f,1f))
     }
@@ -68,7 +68,7 @@ class Trip(val start:Int,val end:Int,val seat:Seat,val dest:Seat,val out:List<Po
         return start+(end-start)*(f*f*(3-2*f))
     }
     fun height(t:Float):Float {
-        val u=(min(t,finish-t)/.24f).coerceIn(0f,1f)
+        val u=(min(t,finish-t)/.14f).coerceIn(0f,1f)
         return (if(t<up)seat else dest).y*(1-u)+sin(u*PI.toFloat())*1.35f
     }
     fun door(t:Float)=(min(abs(t-up),abs(t-down))/.78f).coerceIn(0f,1f)

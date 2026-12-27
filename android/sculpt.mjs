@@ -67,3 +67,5 @@ const floors=levels.map((name,index)=>{
 });
 write('office.json',{meshes,cast,floors,box,ball});
 writeFileSync(out+'office.bin',Buffer.concat(chunks));
+// Plain data so the JVM regression can exercise actual room geometry without Android.
+writeFileSync('app/build/loft.tsv',floors[1].items.map(o=>[o.id,o.type,o.x,o.z,o.w,o.d,o.turn*Math.PI/4].join('\t')).join('\n'));
