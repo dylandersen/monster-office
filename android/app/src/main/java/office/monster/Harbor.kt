@@ -74,10 +74,9 @@ class Harbor(private val ball:Int,private val box:Int,private val dock:Int,priva
         b(teal,x-s*1.785f,4.752f,Campus.RAIL_Z,3.79f,.102f,.111f)
         for(j in -4..4)b(if(j%2==0)gold else ink,x+.217f*j,.008f,16.07f,.216f,.023f,.34f)
     }
-    fun rail(full:Boolean,port:Boolean){
+    fun rail(){
         val pieces=18
         for(j in 0 until pieces){
-            if(!full && (port && j<pieces/2 || !port && j>pieces/2))continue
             val a=j.toFloat()/pieces
             val z=(j+1f)/pieces
             val x=Campus.car((a+z)*.5f).x

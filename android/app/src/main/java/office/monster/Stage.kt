@@ -108,12 +108,17 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
     private val ball=art.data.getInt("ball")
     private val box=art.data.getInt("box")
     private val shadow=art.data.getInt("shadow")
+    private val mailVan=art.data.getInt("van")
+    private val sailboat=art.data.getInt("boat")
     private var shader=0
     private var copy=0
     private lateinit var meshes:Array<Mesh?>
     private var dusk=0
     private var sky=0
     private var inverse=0
+    private var lookout=0
+    private var storm=0
+    private val coast=IntArray(1)
     private val inverseView=FloatArray(16)
     private fun acquire(index:Int):Mesh {
         meshes[index]?.let{return it}
@@ -235,21 +240,21 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
     private var held:Point?=null
     private var dragging:Item?=null
     private var carried:Seat?=null
-    private val pitch get()=if(tracking).315f else if(level<0).245f else .57f
-    private val yaw get()=if(tracking).211f else if(level<0).158f else .34f
+    private val pitch get()=if(tracking).315f else if(level<0).322f else .57f
+    private val yaw get()=if(tracking).211f else if(level<0).133f else .34f
     private val pixels get()=when{
         tracking->min(width/58f,height/29f)
-        level==Campus.BOTH->min(width/180f,height/83f)
-        level==Campus.HEADQUARTERS->min(width/78f,height/82f)
-        level==Campus.LANTERN->min(width/76f,height/57f)
+        level==Campus.BOTH->min(width/189f,height/108f)
+        level==Campus.HEADQUARTERS->min(width/88f,height/108f)
+        level==Campus.LANTERN->min(width/85f,height/86f)
         else->min(width/(if(level==2 || level==6)78f else 72f),height/38f)
     }*zoom
     private fun targetLens():Lens{
         val pos=if(stack)center else Campus.world(center,level)
         val y=when{
             tracking->focusHeight
-            level==Campus.LANTERN->17.1f
-            level<0->30.8f
+            level==Campus.LANTERN->9.1f
+            level<0->22.55f
             else->1.8f+Campus.local(level)*rise
         }
         return Lens(pos,y,yaw,pitch,pixels)
@@ -338,6 +343,7 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
             glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA)
             return
         }
+        val coastShader=art.context.assets.open("harbor.glsl").bufferedReader().use{it.readText()}
         copy=program("""
             out vec2 uv;
             void main(){
@@ -353,25 +359,18 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
             out vec4 frag;
             float pool(vec2 p,float k){return exp(-dot(p,p)*k);}
             float hash(vec2 p){return fract(sin(dot(p,vec2(74.17,11.37)))*78361.53);}
+            $coastShader
             void main(){
               gl_FragDepth=texture(depth,uv).r;
               if(gl_FragDepth>=.99999){
-                vec3 tint=sky.x<.5 && sky.x>=0.?vec3(.98,.84,.68):
-                  sky.x==3.?vec3(.72,.86,.68):sky.x==2.?vec3(.74,.84,.90):
-                  sky.x==5.?vec3(1.,.78,.63):sky.x==6.?vec3(.44,.76,.86):
-                  sky.x==7.?vec3(.59,.81,.92):vec3(.73,.87,.83);
-                vec3 day=mix(vec3(1.,.97,.86),tint,length(uv-vec2(.45,.28)));
-                vec3 midnight=mix(vec3(.35,.43,.52),vec3(.10,.16,.24),uv.y);
-                vec2 tile=uv*vec2(36.,26.);
-                float rnd=hash(floor(tile));
-                vec2 dist=fract(tile)-.16-.68*vec2(rnd,hash(floor(tile)+9.));
-                float star=step(.77,rnd)*(1.-smoothstep(.01,.056,length(dist)))*(.66+.33*sin(1.7*sky.y+139.*rnd));
-                frag=vec4(mix(day,midnight+star*vec3(1.,.92,.72),night),1.);
+                frag=vec4(harborSky(uv),1.);
                 return;
               }
               frag=texture(image,uv);
-              if(night<.001)return;
               vec3 point=(inverseView*vec4(uv*2.-1.,gl_FragDepth*2.-1.,1.)).xyz;
+              float mist=smoothstep(18.,67.,-point.z);
+              frag.rgb=mix(frag.rgb,vec3(.79,.88,.812),mist*.51);
+              if(night<.001)return;
               vec2 p=point.xz;
               bool port=p.x>58.5;
               if(port)p.x-=108.;
@@ -404,6 +403,17 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         """)
         glUseProgram(copy)
         glUniform1i(glGetUniformLocation(copy,"depth"),1)
+        glUniform1i(glGetUniformLocation(copy,"coast"),2)
+        lookout=glGetUniformLocation(copy,"lookout")
+        storm=glGetUniformLocation(copy,"storm")
+        glGenTextures(1,coast,0)
+        glBindTexture(GL_TEXTURE_2D,coast[0])
+        val coastImage=art.context.assets.open("coast.webp").use{android.graphics.BitmapFactory.decodeStream(it)}
+        android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D,0,coastImage,0)
+        coastImage.recycle()
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR)
+        glGenerateMipmap(GL_TEXTURE_2D)
         dusk=glGetUniformLocation(copy,"night")
         sky=glGetUniformLocation(copy,"sky")
         inverse=glGetUniformLocation(copy,"inverseView")
@@ -431,7 +441,7 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
     }
     private val dressing=Dressing(art.catalog){name->art.context.assets.open(name).use{it.readBytes()}}
     private fun load(index:Int):List<Batch>{
-        val f=floors[index]
+        val f=floors.getOrNull(index)?:Floor("Street",emptyList(),emptyList())
         val owners=f.items.mapIndexed{i,o->i+1 to o}.toMap()
         return dressing.build(index,f).map{(key,data)->
             Batch(key.mesh,key.shadow,key.stairs,data.remaining()/20,data,owners)
@@ -455,10 +465,10 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         setIdentityM(mat,0);translateM(mat,0,x,y,z);scaleM(mat,0,w,h,d)
         draw(id,color)
     }
-    private fun room(i:Int){
+    private fun room(i:Int,at:Int=i){
         val list=pieces.getOrPut(i){load(i)}
         var shadows=false
-        origin(i)
+        origin(at)
         for(p in list){
             if(p.stairs && !stack)continue
             if(p.shadow && !shadows){glEnable(GL_BLEND);glDepthMask(false);shadows=true}
@@ -466,7 +476,50 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
             p.draw(acquire(p.mesh))
         }
         glDisable(GL_BLEND);glDepthMask(true)
-        harbor.station(i)
+        if(i<8)harbor.station(i)
+    }
+    private fun landscape(visible:IntRange,frame:Lens){
+        val hw=width/frame.scale*.5f
+        val hh=height/frame.scale*.5f
+        for(wing in 0..1){
+            val base=if(wing==0)0 else 5
+            val start=max(base,visible.first)
+            val end=min(if(wing==0)4 else 7,visible.last)
+            val fullEdge=stack && frame.at.x+hw>41f && frame.at.x-hw<75f
+            if(start>end && !fullEdge)continue
+            if(frame.height-hh<9f){
+                room(8+wing,base)
+                room(14+wing,base)
+            }
+            if(start>end)continue
+            if(frame.at.x-hw>Campus.offset(base)+44f || frame.at.x+hw<Campus.offset(base)-36f)continue
+            if(frame.height-hh<Campus.local(start)*rise+5f){
+                for(i in base until start){
+                    if((Campus.local(i)+1)*rise>frame.height-hh-6f)room(10+wing,i)
+                }
+            }
+            if(stack)for(i in start until end)room(12+wing,i)
+        }
+    }
+    private fun traffic(frame:Lens){
+        if(frame.height-height/frame.scale*.5f>7f)return
+        for(i in 0..1){
+            val t=(time*.026f+i*.52f)%1f
+            val x=if(i==0)-44f+t*216f else 172f-t*216f
+            val z=if(i==0)32.81f else 28.27f
+            val yaw=if(i==0)0f else PI.toFloat()
+            val limit=width/frame.scale*.5f+17f
+            if(abs(x-frame.at.x)<limit){
+                glEnable(GL_BLEND);glDepthMask(false)
+                setIdentityM(mat,0);translateM(mat,0,x,-6.501f,z)
+                rotateM(mat,0,-90f,1f,0f,0f);scaleM(mat,0,10f,4.62f,1f);draw(shadow,white,4)
+                glDepthMask(true);glDisable(GL_BLEND)
+                paintPart(mailVan,0xffffff,x,-6.55f,z,.9f,.9f,.9f,0f,yaw,0f)
+            }
+        }
+        val t=sin(.039f*time)
+        paintPart(sailboat,0xffffff,53f+38f*t,-13.12f+.197f*sin(time*1.82f),61f,
+            1.06f,1.06f,1.06f,.029f*sin(time*1.312f),if(cos(time*.039f)<0)PI.toFloat() else 0f,.061f*sin(time))
     }
     private fun arm(rgb:FloatArray,ax:Float,ay:Float,az:Float,x:Float,y:Float,z:Float,diameter:Float=.18f){
         val dx=x-ax;val dy=y-ay;val dz=z-az
@@ -1151,10 +1204,11 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
                 val point=tour.point(elapsed)
                 glUniform4f(loc("focus"),point.x,tour.level(elapsed)*rise+tour.height(elapsed)+.85f,point.z,pixels)
             }else glUniform4f(loc("focus"),0f,0f,0f,0f)
+            landscape(visible,frame)
             for(i in visible)room(i)
             origin(0)
             if(tour?.tram==true || Campus.LAB in visible || Campus.TIDE in visible){
-                harbor.rail(tour?.tram==true || Campus.LAB in visible && Campus.TIDE in visible,Campus.TIDE in visible)
+                harbor.rail()
             }
             dirty=false
         }
@@ -1162,6 +1216,10 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         glClear(GL_DEPTH_BUFFER_BIT)
         glUseProgram(copy)
         glUniform1f(dusk,night)
+        glUniform1f(storm,weather.toFloat())
+        glUniform4f(lookout,frame.at.x,frame.height,width.toFloat()/max(1,height),if(stack)1f else .13f)
+        glActiveTexture(GL_TEXTURE2)
+        glBindTexture(GL_TEXTURE_2D,coast[0])
         glUniform2f(sky,if(stack)-1f else level.toFloat(),time)
         glUniformMatrix4fv(inverse,1,false,inverseView,0)
         for(i in 0..1){
@@ -1216,6 +1274,7 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
             for(j in 0..last)part(ball,if(Campus.local(i)==j)brass else cream,cab+(j-last*.5f)*.31f,h+5.1f,12.66f,.16f,.16f,.05f)
         }
         origin(0)
+        traffic(frame)
         if(tour?.tram==true || (if(harbor.car.position<.5f)Campus.LAB else Campus.TIDE) in visible)
             harbor.coach(ride?.gate(elapsed)?:0f)
         ride?.let{

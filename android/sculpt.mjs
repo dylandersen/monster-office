@@ -1,3 +1,4 @@
+import {bakeShore} from './shore.mjs';
 import {openKit} from './kit.mjs';
 import {bakeHarbor} from './harbor.mjs';
 import {bakeActing} from './harbor-scenes.mjs';
@@ -166,9 +167,11 @@ const dancers=[...troupe.cast.keys()].map(index=>{
 write('dance.json',{start:troupe.start,finish:troupe.finish,dancers});
 bakeBreaks(out,geometry);
 floors.push(...bakeHarbor(out,kit,shadow,bakeActing(choreography,player)));
+const quay=openKit('quay',geometry);
+bakeShore(out,quay,shadow);
 const residents=floors.flatMap(f=>f.seats.filter(s=>s.id).map(s=>s.id));
 if(residents.length!==cast.length || !cast.every(m=>residents.includes(m.id)))throw Error('Invalid seating plan');
-write('office.json',{meshes,cast,floors,box,ball,shadow,skycar:kit.solid('skycar'),dock:kit.solid('dock')});
+write('office.json',{meshes,cast,floors,box,ball,shadow,skycar:kit.solid('skycar'),dock:kit.solid('dock'),van:quay.solid('van'),boat:quay.solid('launch')});
 
 // Plain data so the JVM regression can exercise actual room geometry without Android.
 writeFileSync('app/build/loft.tsv',floors[1].items.map(o=>[o.id,o.type,o.x,o.z,o.w,o.d,o.turn*Math.PI/4].join('\t')).join('\n'));
