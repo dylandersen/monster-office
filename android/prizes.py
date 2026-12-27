@@ -608,7 +608,24 @@ def cafe(k):
         size = [b-a for a,b in zip(lo,hi)]
         center = [(a+b)*.5 for a,b in zip(lo,hi)]
         points = [tuple((a-b)/c for a,b,c in zip(v,center,size)) for v in vertices]
-        sweep(k, key, [points[j:j+sides] for j in range(0,len(points),sides)])
+        points = [(x,-z,y) for x,y,z in points]
+        last = len(vertices)-sides
+        # Fan each end around its own center so the rippled pool and cream
+        # caps do not depend on triangulation of a concave polygon.
+        faces = []
+        for start in (0,last):
+            pole = len(points)
+            points.append(tuple(sum(axis)/sides for axis in zip(*points[start:start+sides])))
+            for i in range(sides):
+                a,b = start+i,start+(i+1)%sides
+                faces.append((pole,b,a) if start==0 else (pole,a,b))
+        for j in range(0,last,sides):
+            for i in range(sides):
+                a,b = j+i,j+(i+1)%sides
+                faces.append((a,b,b+sides,a+sides))
+        mesh = bpy.data.meshes.new(key)
+        mesh.from_pydata(points,[],faces)
+        k._put(key,bpy.data.objects.new(key,mesh))
         return (*center,*size)
 
     pedestal(k,'prizecake')
@@ -704,7 +721,7 @@ def cafe(k):
     puddle = loft('cafe-pool',48,[(.478,.746),(.523,.89),(.571,.956),
                                   (.625,.876),(.64,.717)],tide)
     part('cafe-pool',pool,*puddle)
-    part('cafe-pool',cyan,0,.602,0,1.691,.118,1.689,ry=.046)
+    part('cafe-pool',cyan,puddle[0],.604,puddle[2],1.675,.114,1.668)
     def splash(row,a):
         x,y,rx,rz = row
         # Sweep the crest back in depth as well as curving it to the side.
@@ -721,10 +738,10 @@ def cafe(k):
                                    (-.873,1.592,.019,.029)],splash)
     part('cafe-splash',0x25b8dc,*surge)
     part('cafe-splash',0x2ad6dc,-.302,.903,.31,1.278,.718,.53,ry=.268,rz=.23)
-    part('cafe-splash',aqua,.474,.766,.006,1.181,.535,.799,ry=PI)
+    part('cafe-splash',aqua,.477,.756,.006,1.181,.514,.799,ry=PI+.242)
     part(drop,foam,-.92,1.517,-.145,.066,.089,.048,ry=-.423,rz=-.18)
     part(dot,foam,-.877,1.093,.366,.063)
-    part(dot,foam,.894,.977,.296,.064)
+    part(dot,foam,.944,.955,.178,.064)
 
     # The boot is built in its own running pose with the heel lifted.
     # Each section transitions from the round toe to the taller, slimmer cuff.
@@ -756,7 +773,8 @@ def cafe(k):
     boot('cafe-cuff',gold,-.419,1.219,0,1.006,.242,.973)
     boot(dial,navy,-.418,1.178,0,.812,.055,.791)
     boot(pill,orange,-.818,1.322,0,.149,.406,.218,rz=.208)
-    boot(dot,light,-.841,1.413,.095,.082,.079,.054)
+    for side in (-1,1):
+        boot(dot,light,-.841,1.413,side*.095,.082,.079,.054)
 
     # A wink and a wide grin.
     boot(drop,ink,-.535,.843,.373,.15,.202,.109,ry=-.382)
