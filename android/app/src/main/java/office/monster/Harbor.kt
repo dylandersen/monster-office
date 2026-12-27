@@ -16,7 +16,7 @@ class CableCar{
     fun tick(t:Float,trip:Trip?,elapsed:Float,reverse:Boolean){
         if(trip?.tram==true){
             val begin=trip.fraction(0f)
-            val f=if(reverse)1f else Campus.ease((t-anchor)/min(Campus.CROSSING,trip.sail-2.37f).coerceAtLeast(.05f))
+            val f=if(reverse)1f else Campus.ease(elapsed/min(Campus.CROSSING,trip.sail-2.37f).coerceAtLeast(.05f))
             position=if(elapsed<trip.sail)initial+(begin-initial)*f else trip.fraction(elapsed)
         }else{
             val age=(t-anchor).coerceAtLeast(0f)

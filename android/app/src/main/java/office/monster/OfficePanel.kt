@@ -48,8 +48,7 @@ fun OfficePanel(d:Desk,full:Boolean){
         if(d.editing){
             EditTools(d,full)
         }else if(d.tracking){
-            Text(d.note,style=Subhead,color=Ink)
-            Text("Pinch to zoom. Tap the scene to stop following.",style=Caption,color=Muted)
+            RideCard(d,full)
         }else{
             LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 items(cast,key={it.id}){m->

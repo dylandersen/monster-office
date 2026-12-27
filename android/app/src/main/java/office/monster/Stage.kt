@@ -159,6 +159,16 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
     private var prior=1
     private var midFlight=false
     private var followThrough=false
+    var onJourney:(Journey)->Unit={}
+    var onArrival:(String,Int,Int)->Unit={_,_,_->}
+    private var lastJourney:Journey?=null
+    private var travelSpeed=1
+    fun cycleSpeed(){travelSpeed=if(travelSpeed==4)1 else travelSpeed*2;paused=false}
+    private fun celebrateArrival(trip:Trip){
+        if(!followThrough)return
+        onArrival(trip.seat.who,trip.start,trip.end)
+        if(trip.tram)onEffect("tram") else if(!trip.stairs)onEffect("elevator")
+    }
     private fun glide(duration:Float=.53f){
         prior=level
         if(reduced || paused || edit)camera.cancel() else camera.glide(time,duration)
@@ -670,7 +680,7 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
             dirty=true;onEffect("lift")
         }
         ride=trip;visiting=visit;returning=false;tracking=follow;departure=time
-        midFlight=false;followThrough=follow
+        midFlight=false;followThrough=follow;travelSpeed=1;lastJourney=null
         if(trip.tram)harbor.car.start(time)
         if(follow){
             val service=when{trip.tram->" by sky tram";trip.stairs->" by stairs";else->" by elevator"}
@@ -1108,7 +1118,11 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
 
     override fun onDrawFrame(gl:GL10?){
         val now=System.nanoTime()
-        if(!paused && (!edit || ride!=null || falling!=null) && (!reduced || ride!=null))time+=min(.06f,(now-last)*1e-9f)
+        if(!paused && (!edit || ride!=null || falling!=null) && (!reduced || ride!=null)){
+            val dt=min(.06f,(now-last)*1e-9f)
+            time+=dt
+            if(tracking)departure-=dt*(travelSpeed-1)
+        }
         last=now
         exhibit?.let{drawStudio(it);return}
         falling?.let{if(reduced || time>=it.start+it.duration)falling=null}
@@ -1130,13 +1144,13 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
             if(visiting && elapsed>=it.finish && elapsed<it.finish*2+4f){
                 if(!returning){
                     returning=true;performer=it.seat.who;cue=time;nextShow=time+7f
-                    if(followThrough)onEffect(if(it.tram)"tram" else "elevator")
+                    celebrateArrival(it)
                 }
                 elapsed=min(it.finish,it.finish*2+4f-elapsed)
             }else if(elapsed>=it.finish){
                 val id=it.seat.who
                 if(tracking)stopTracking()
-                if(!visiting){it.arrive();decorator.invalidate(it.start,it.end);art.save();onEffect(if(it.tram)"tram" else "elevator")}
+                if(!visiting){celebrateArrival(it);it.arrive();decorator.invalidate(it.start,it.end);art.save()}
                 if(it.tram)harbor.car.start(time)
                 ride=null
                 if(!visiting && id==who){select(id);cue=time;performer=id;nextShow=time+9f;onEffect("lift")}else show()
@@ -1149,6 +1163,8 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         if(time-cue>5.6f && ensemble.isNotEmpty() && onStage.isEmpty())ensemble=emptyList()
         val tour=ride?.takeIf{tracking}
         if(tour!=null && !paused){
+            val status=tour.status(elapsed,visiting,returning,travelSpeed)
+            if(status!=lastJourney){lastJourney=status;onJourney(status)}
             val p=tour.point(elapsed)
             val h=tour.level(elapsed)*rise+1.4f
             val delta=p.distance(center)
@@ -1275,8 +1291,11 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         }
         origin(0)
         traffic(frame)
-        if(tour?.tram==true || (if(harbor.car.position<.5f)Campus.LAB else Campus.TIDE) in visible)
+        if(tour?.tram==true || (if(harbor.car.position<.5f)Campus.LAB else Campus.TIDE) in visible){
+            // Do not cut through the roof while the rider crosses the gate.
+            if(tour?.tram==true)glUniform4f(loc("focus"),0f,0f,0f,0f)
             harbor.coach(ride?.gate(elapsed)?:0f)
+        }
         ride?.let{
             val l=it.level(elapsed)
             val p=it.point(elapsed)

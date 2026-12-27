@@ -138,6 +138,8 @@ class MainActivity:ComponentActivity() {
         desk=Desk(art,::play,::photo,::sound)
         stage=Stage(art){who,index,message,follow->runOnUiThread{desk.report(who,index,message,follow)}}
         stage.who=desk.selected
+        stage.onJourney={value->runOnUiThread{if(desk.tracking)desk.journey=value}}
+        stage.onArrival={id,from,to->runOnUiThread{desk.arrive(id,from,to)}}
         stage.onEdit={value->runOnUiThread{desk.syncEdit(value)}}
         stage.onSelection={selection->runOnUiThread{desk.selection=selection}}
         desk.export={web->

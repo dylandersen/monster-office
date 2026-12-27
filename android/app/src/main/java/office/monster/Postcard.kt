@@ -25,7 +25,7 @@ import androidx.compose.ui.graphics.Color.Companion.White
 
 /** A tiny cut-paper harbor. The post car travels the same line as the 3D cabin. */
 @Composable
-fun Bay(chapter:Int,modifier:Modifier=Modifier,animate:Boolean=true){
+fun Bay(chapter:Int,modifier:Modifier=Modifier,animate:Boolean=true,train:Float?=null){
     val motion=animate && !LocalQuiet.current
     val clock=if(motion)rememberInfiniteTransition().animateFloat(0f,1f,
         infiniteRepeatable(tween(19800,easing=LinearEasing),RepeatMode.Reverse)) else remember{mutableFloatStateOf(.36f)}
@@ -113,7 +113,7 @@ fun Bay(chapter:Int,modifier:Modifier=Modifier,animate:Boolean=true){
             path(Coral){moveTo(52f,20f);lineTo(67f,24f);lineTo(52f,28f);close()}
             for(i in 0..3)pine(i*24f,130f+i*3,29f+(3-i)*8,if(i%2==0)Moss else Color(0xff9fbd62))
             line(dark,89f,63f,89f,27f,4f);line(dark,264f,90f,264f,51f,4f)
-            val par=if(motion).08f+t*.84f else .36f
+            val par=train?.let{.08f+it*.84f}?:if(motion).08f+t*.84f else .36f
             drawPath(Path().apply{moveTo(89f,29f);quadraticTo(181f,66f,264f,52f)},dark,style=Stroke(2f))
             val x=(1-par).pow(2)*89+2*par*(1-par)*181+par*par*264
             val y=(1-par).pow(2)*29+2*par*(1-par)*66+par*par*52

@@ -110,8 +110,16 @@ import java.time.LocalDate
         Row(Modifier.heightIn(min=48.dp).clip(CircleShape).background(Cream).clickable(role=Role.Button){list=true}
             .padding(start=12.dp,end=16.dp,top=10.dp,bottom=10.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-            Stamp(Mark.LIFT,21.dp,Moss)
-            Text(floorName(d,d.level),style=Label,color=Ink)
+            val trip=d.journey
+            Stamp(if(trip?.through==true)Mark.TRAIN else Mark.LIFT,21.dp,Moss)
+            val title=when{
+                trip==null->floorName(d,d.level)
+                trip.location>=0->floorName(d,trip.location)
+                trip.chapter==Journey.Stop.CAR->"Sky tram"
+                trip.chapter==Journey.Stop.STEPS->"Stairs"
+                else->"Elevator"
+            }
+            Text(title,style=Label,color=Ink,maxLines=1,overflow=TextOverflow.Ellipsis)
             Canvas(Modifier.size(10.dp)){
                 drawPath(Path().apply{moveTo(0f,size.height*.28f);lineTo(size.width,size.height*.28f)
                     lineTo(size.width*.5f,size.height*.85f);close()},Moss)
@@ -133,14 +141,18 @@ import java.time.LocalDate
                 Tool(Mark.CAMERA,"Save clean photo",bg=Cream){d.photograph()}
             }
             Row(Modifier.align(Alignment.BottomEnd),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                if(!d.editing)Tool(if(d.expanded)Mark.COLLAPSE else Mark.EXPAND,if(d.expanded)"Exit full screen" else "Full screen",bg=Cream){d.expanded=!d.expanded}
                 if(d.level>=0 && !d.editing && !d.tracking)Tool(Mark.BUILDING,"Show all floors",bg=Cream){d.changeFloor(-1)}
                 if(!d.tracking && !d.editing)Tool(Mark.RESET,"Recenter",bg=Cream){d.changeFloor(d.level)}
             }
             if(d.tracking){
-                Box(Modifier.align(Alignment.BottomStart).widthIn(max=190.dp)){
-                    FoldButton("Stop following",background=Sheet,small=true){d.action{tour()}}
+                Row(Modifier.align(Alignment.BottomStart),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                    Box(Modifier.widthIn(max=149.dp)){
+                        FoldButton("Stop following",background=Sheet,small=true){d.action{tour()}}
+                    }
+                    if(d.expanded || d.page==Page.HOME)Chip("${d.journey?.speed?:1}×",true){d.action{cycleSpeed()}}
                 }
-            }else if(d.page==Page.HOME && d.selected.isNotEmpty()){
+            }else if(!d.expanded && d.page==Page.HOME && d.selected.isNotEmpty()){
                 Row(Modifier.align(Alignment.BottomStart).clip(CircleShape).background(Cream)
                     .clickable(role=Role.Button){d.go(Page.OFFICE,true)}.padding(start=4.dp,end=15.dp,top=4.dp,bottom=4.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -156,7 +168,7 @@ import java.time.LocalDate
 
 @Composable
 fun GameRoot(d:Desk,view:GLSurfaceView,hinge:FoldingFeature?){
-    BackHandler(enabled=d.page!=Page.HOME || d.replacement!=null){
+    BackHandler(enabled=d.expanded || d.page!=Page.HOME || d.replacement!=null){
         if(d.replacement!=null)d.replacement=null else d.back()
     }
     if(d.replacement!=null)AlertDialog(onDismissRequest={d.replacement=null},title={Text("Replace your delivery?")},
@@ -187,14 +199,15 @@ fun GameRoot(d:Desk,view:GLSurfaceView,hinge:FoldingFeature?){
                 fold.table->Modifier.align(Alignment.BottomCenter).height(fold.below).fillMaxWidth()
                 else->Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max=maxHeight*.48f)
             }
-            val low=if(fold.wide)0.dp else if(fold.table)fold.below+fold.gutter else bottom
-            val right=if(fold.wide)fold.side+fold.gutter else 0.dp
+            val full=d.expanded && d.scene && !d.editing
+            val low=if(full || fold.wide)0.dp else if(fold.table)fold.below+fold.gutter else bottom
+            val right=if(fold.wide && !full)fold.side+fold.gutter else 0.dp
             Column(Modifier.fillMaxSize().padding(end=right,bottom=low)
                 .then(if(!visible)Modifier.clearAndSetSemantics{hideFromAccessibility()} else Modifier)){
-                if(!short || !d.scene || !fold.double)Masthead(d,small || this@BoxWithConstraints.maxWidth-right<380.dp)
+                if(!full && (!short || !d.scene || !fold.double))Masthead(d,small || this@BoxWithConstraints.maxWidth-right<380.dp)
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()){Scene(d,view)}
             }
-            if(d.scene){
+            if(d.scene && !full){
                 Column(pane.onSizeChanged{bottom=with(density){it.height.toDp()}}.background(if(fold.double)Cream else Sand)){
                     if(short && fold.double)Masthead(d,true)
                     Column(Modifier.weight(1f,fill=fold.double).verticalScroll(rememberScrollState())){
@@ -202,7 +215,7 @@ fun GameRoot(d:Desk,view:GLSurfaceView,hinge:FoldingFeature?){
                     }
                     if(!d.editing)Dock(d)
                 }
-            }else{
+            }else if(!full){
                 val layer=if(fold.double && d.page!=Page.GAME)pane else Modifier.fillMaxSize()
                 Box(layer.background(Cream)){
                     key(d.page){

@@ -26,7 +26,7 @@ enum class Mark {
     MAIL, HEART, STAR, BADGE, COIN, BUILDING, CREW, MAP, JOURNAL, STYLE, GEAR, LIFT, GIFT,
     CAKE, PIPE, LIGHT, FLOWER, MOON, BOX, FISH, BEACON,
     HOME, NEXT, BACK, CLOSE, MORE, CHECK, LOCK, PLAY, PAUSE, RESET, UNDO, HINT, CAMERA,
-    WRENCH, PIN, NOTE, SOUND, CLOUD, SUN, REPLAY, PLUS, MINUS, EYE, TRAIN, BOOKMARK, SEARCH
+    WRENCH, PIN, NOTE, SOUND, CLOUD, SUN, REPLAY, PLUS, MINUS, EYE, TRAIN, BOOKMARK, SEARCH, EXPAND, COLLAPSE
 }
 val Trade.mark get()=Mark.entries[Mark.CAKE.ordinal+ordinal]
 val Trade.paper get()=Color(listOf(0xffffded2,0xffbdeade,0xffffe3a2,0xffd8edb5,0xffdad6f8,0xffffd3b1,0xffc0e7f4,0xffffdd99)[ordinal])
@@ -231,6 +231,12 @@ fun DrawScope.drawMark(mark:Mark,ink:Color=Ink,painted:Boolean=true,scale:Float=
                 line(20,15,20,25);dot(10,30,1.8f,accent);dot(30,30,1.8f,accent)
             }
             Mark.BOOKMARK->path{moveTo(9f,5f);lineTo(31f,5f);lineTo(31f,36f);lineTo(20f,28f);lineTo(9f,36f);close()}
+            Mark.EXPAND,Mark.COLLAPSE->{
+                for(k in 0..3)rotate(k*90f,Offset(20f,20f)){
+                    if(mark==Mark.EXPAND){line(6,15,6,6);line(6,6,15,6)}
+                    else{line(6,15,15,15);line(15,15,15,6)}
+                }
+            }
             Mark.SEARCH->{circle(17,17,12f);line(26,26,35,35,w=4.5f)}
         }
     }

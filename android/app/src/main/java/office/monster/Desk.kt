@@ -43,6 +43,9 @@ class Desk(
     var selected by mutableStateOf(art.floors[1].seats.firstOrNull{it.who.isNotEmpty()}?.who.orEmpty())
     var note by mutableStateOf("")
     var tracking by mutableStateOf(false)
+    var journey by mutableStateOf<Journey?>(null)
+    var expanded by mutableStateOf(false)
+    var journalTab by mutableIntStateOf(0)
     var editing by mutableStateOf(false)
         private set
     var paused by mutableStateOf(false)
@@ -59,7 +62,18 @@ class Desk(
     val balance get()=book.buttons
     val team get()=book.round?.takeIf{it.job==job}?.crew?:book.crewFor(job)
 
+    fun arrive(who:String,from:Int,to:Int){
+        val before=book
+        val b=Passport.arrival(before,who,from,to)
+        if(before==b)return
+        commit(b)
+        val title=art.floors[to].name
+        val material=Trade.entries[to]
+        toast=if(b.buttons>before.buttons)"$title postcard · 10 buttons and 10 XP" else "New route · +1 ${material.unit}"
+        fx("postmark")
+    }
     fun report(who:String,index:Int,message:String,follow:Boolean){
+        if(!follow)journey=null
         selected=who;level=index;note=message;tracking=follow;revision++
     }
     fun name(id:String)=art.cast[id]?.name?:id.replaceFirstChar{it.uppercase()}
@@ -97,6 +111,7 @@ class Desk(
         fx("floor")
     }
     fun go(p:Page,root:Boolean=false){
+        expanded=false
         if(page==p && !root)return
         if(editing && p!=Page.OFFICE)edit(false)
         if(root || p==Page.HOME)stack.clear()
@@ -107,6 +122,7 @@ class Desk(
     fun home(){go(Page.HOME,true)}
     fun back(){
         when {
+            expanded->expanded=false
             editing->edit(false)
             page==Page.RESULT || page==Page.GAME->home()
             else->{

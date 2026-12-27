@@ -158,7 +158,7 @@ fun Book.unclaimed()=badges.filter{it.id !in stamps && it.count(this)>=it.goal}
 @Composable
 fun JournalPage(d:Desk){
     val b=d.book
-    var tab by remember{mutableIntStateOf(0)}
+    val tab=d.journalTab
     val eligible=b.unclaimed()
     PageSheet(d,"Journal"){
         Paper(fill=Ink){
@@ -184,8 +184,9 @@ fun JournalPage(d:Desk){
                 }
             }
         }
-        Switcher(listOf("Stamps","Keepsakes","Materials"),tab){tab=it}
+        Switcher(listOf("Stamps","Routes","Keepsakes","Materials"),tab){d.journalTab=it}
         when(tab){
+            1->PostcardAlbum(d)
             0->{
                 if(eligible.isNotEmpty())FoldButton("Collect ${eligible.sumOf{it.reward}} buttons",background=Honey,mark=Mark.COIN){
                     d.commit(eligible.fold(d.book){acc,stamp->acc.collect(stamp)});d.fx("coins")
@@ -212,7 +213,7 @@ fun JournalPage(d:Desk){
                     }
                 }
             }
-            1->for(i in Letters.chapters.indices){
+            2->for(i in Letters.chapters.indices){
                 val unlocked=b.chapters>i
                 Paper(fill=if(unlocked)Trade.entries[i].paper else Sheet,onClick={d.mail();d.chapter=i}){
                     if(unlocked)Bay(i+1,animate=false)
@@ -222,7 +223,7 @@ fun JournalPage(d:Desk){
                     else Bar((b.letters-i*6).coerceAtLeast(0),6)
                 }
             }
-            2->for(t in Trade.entries){
+            3->for(t in Trade.entries){
                 Paper(onClick={d.station(t)}){
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
                         StopIcon(t)

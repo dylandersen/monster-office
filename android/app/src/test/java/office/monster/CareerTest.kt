@@ -28,7 +28,7 @@ class CareerTest {
     @Test fun entireStoryOfflineWithNoPurchases(){
         var book=Book()
         assertEquals(60,Letters.byId.size)
-        assertEquals(26,badges.size)
+        assertEquals(29,badges.size)
         for(i in Letters.story.indices){
             assertEquals(i,book.letters)
             assertEquals(i,book.next!!.index)

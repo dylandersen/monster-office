@@ -97,3 +97,79 @@ fun Atlas(d:Desk,ticket:Ticket,close:()->Unit){
         }
     }
 }
+
+@Composable
+fun RideCard(d:Desk,full:Boolean){
+    val status=d.journey
+    if(status==null){Text(d.note,style=Subhead);return}
+    val depart=floorName(d,if(status.returning)status.end else status.start)
+    val arrive=floorName(d,if(status.returning)status.start else status.end)
+    val friend=d.name(status.passenger)
+    val achieved=Passport.read(d.book)
+    val mark=when(status.chapter){
+        Journey.Stop.LIFT,Journey.Stop.STEPS->Mark.LIFT
+        Journey.Stop.CAR->Mark.TRAIN
+        Journey.Stop.ARRIVED->Mark.MAIL
+        else->Mark.PIN
+    }
+    Paper(fill=if(full)Sand else Cream,pad=14.dp){
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)){
+            Face(status.passenger,50.dp,Mint)
+            Column(Modifier.weight(1f)){
+                Marker(if(status.returning)"Return trip" else if(status.visiting)"Round trip" else "Moving in")
+                Text(friend,style=Head)
+            }
+            Chip("${status.speed}×",true){d.action{cycleSpeed()}}
+        }
+        if(full && status.through)Bay(d.book.chapters,train=status.rail/100f)
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Stamp(mark,29.dp,painted=true)
+            Text(status.chapter.title,style=Subhead,color=Ink)
+        }
+        Bar(status.percent,100,fill=if(status.returning)Coral else Moss,base=if(full)Sheet else Sand)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+            Text(depart,style=Tag,color=Muted);Text(arrive,style=Tag,color=Ink)
+        }
+    }
+    if(full){
+        val target=status.end
+        Paper(fill=Trade.entries[target].paper){
+            Marker(if(achieved.containsKey(target))"From ${floorName(d,target)}" else "Postcard stop")
+            Text(if(achieved.containsKey(target))Passport.messages[target]
+            else "$friend will sign your first postcard from ${floorName(d,target)} on arrival.",style=Reading,color=Ink)
+            Text("${achieved.size} of 8 cards    ·    ${Passport.count(d.book)} of 28 routes",style=Tag,color=Ink)
+        }
+        Text("Pinch to zoom. The speed button cycles through 1×, 2× and 4×.",style=Caption,color=Muted)
+    }
+}
+
+@Composable
+fun PostcardAlbum(d:Desk){
+    val cards=Passport.read(d.book)
+    Paper(fill=Mint){
+        Text("Waterfront postcards",style=Subhead)
+        Text("Send a friend to a new floor with Travel or Follow. The first visitor signs the card and earns 10 buttons and 10 XP. Each new route delivers one material.",style=Reading)
+        Bar(cards.size,8,fill=Moss,base=Sheet)
+        Text("${cards.size} of 8 cards    ·    ${Passport.count(d.book)} of 28 routes",style=Tag)
+    }
+    for(i in d.art.floors.indices){
+        val found=cards[i]
+        val name=floorName(d,i)
+        val trade=Trade.entries[i]
+        Paper(fill=if(found==null)Sheet else trade.paper,onClick={d.go(Page.OFFICE,true);d.changeFloor(i)}){
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                if(found==null)Stamp(trade.mark,41.dp,painted=true)
+                else Face(found.friend,51.dp,Sheet)
+                Column(Modifier.weight(1f)){
+                    Marker("${Passport.progress(d.book,i)} of 7 routes")
+                    Text(name,style=Subhead)
+                }
+                Stamp(if(found==null)Mark.NEXT else Mark.MAIL,31.dp,painted=found!=null)
+            }
+            if(found!=null){
+                Text(Passport.messages[i],style=Reading)
+                Text("With love, ${d.name(found.friend)}",style=Label,color=trade.ink)
+            }
+        }
+    }
+}
