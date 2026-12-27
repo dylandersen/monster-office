@@ -16,7 +16,8 @@ data class Item(val id:Int,val type:String,val origin:Point,val w:Float,val d:Fl
 data class Seat(val owner:Item,val home:Point,val y:Float,val yaw:Float,val meeting:Boolean,var who:String,val desk:Boolean,var state:String="idle") {
     val at get()=Point(home.x+owner.at.x-owner.origin.x,home.z+owner.at.z-owner.origin.z)
 }
-class Floor(val name:String,val items:List<Item>,val seats:List<Seat>) {
+data class Event(val name:String,val lead:String,val count:Int)
+class Floor(val name:String,val items:List<Item>,val seats:List<Seat>,val events:List<Event> = emptyList()) {
     fun move(it:Item,to:Point):Boolean {
         val w=(abs(cos(it.angle))*it.w+abs(sin(it.angle))*it.d)/2
         val d=(abs(sin(it.angle))*it.w+abs(cos(it.angle))*it.d)/2
@@ -39,7 +40,8 @@ class Floor(val name:String,val items:List<Item>,val seats:List<Seat>) {
         while(queue.isNotEmpty()){
             val p=queue.removeFirst()
             if(p.distance(from)<3.6f && items.none { it!=seat.owner && it.blocks(p.mix(from,.5f),.45f) })
-                return listOf(from)+generateSequence(p){ prev[it] }.toList()+Point(35.4f,10f)
+                return listOf(from)+generateSequence(p){ prev[it] }.toList()+
+                    listOf(Point(32f,13.6f),Point(35.4f,13.6f),Point(35.4f,10f))
             for(v in offsets){
                 val q=Point(p.x+v.x,p.z+v.z)
                 if(q in prev || q.x !in -22f..32f || abs(q.z)>14 || q.x>22 && q.z< -8) continue
@@ -73,12 +75,13 @@ class Trip(val start:Int,val end:Int,val seat:Seat,val dest:Seat,val out:List<Po
     }
     private val ramp=List(22){i-> Point(if(i<11)34.24f else 36.56f,5.7f-min(i,21-i)*.97f)}
     private val flight=if(start<end)ramp else ramp.reversed()
-    private val a=Leg(if(stairs)out.dropLast(1)+flight.first() else out,true)
-    private val b=Leg(if(stairs)listOf(flight.last())+into.drop(1) else into,false)
+    private val a=Leg(if(stairs)out.dropLast(3)+flight.first() else out,true)
+    private val b=Leg(if(stairs)listOf(flight.last())+into.drop(3) else into,false)
     val up=a.times.last()
     val down=up+if(stairs)6.3f else 1.6f+abs(end-start)*1.25f
     val finish=down+b.times.last()
     fun point(time:Float):Point {
+        if(time>=finish)return dest.at
         if(time<=up)return a.at(time)
         if(time>=down)return b.at(time-down)
         if(!stairs)return out.last()
@@ -98,7 +101,7 @@ class Trip(val start:Int,val end:Int,val seat:Seat,val dest:Seat,val out:List<Po
     fun door(level:Int,t:Float):Float {
         if(stairs)return 0f
         val dt=if(level==start)t-up else if(level==end)down-t else return 0f
-        return (if(dt>0)1-dt/.78f else 1+(dt+.72f)/.67f).coerceIn(0f,1f)
+        return (if(dt>0)1-dt/.78f else 1+(dt+.83f)/.44f).coerceIn(0f,1f)
     }
     fun arrive(){dest.who=seat.who;dest.state=seat.state;seat.who="";seat.state="idle"}
 }

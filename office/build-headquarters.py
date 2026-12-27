@@ -111,15 +111,27 @@ drum(brown,0,7.655,-.5,2,.05)
 for j in (-1,0,1):
     ball(brown,j*.55,7,.65,.33,.56,.11,rz=-.35)
 start('lift')
-box(pine,0,-.35,0,5.24,.7,5)
+# The cab travels in an open shaft. Keep the lintel, landing and sill
+# outside the envelope of its brass-trimmed car.
+for s in (-1,1):
+    box(pine,2.39*s,-.35,0,.46,.7,5)
+    box(pine,0,-.35,2.31*s,4.38,.7,.38)
+    box(gold,0,0,2.31*s,4.38,.06,.39)
+    box(pine,2.4*s,5.1,0,.52,.77,5.13)
+    box(gold,2.4*s,5.47,0,.56,.1,5.21)
+    box(pine,0,5.1,2.34*s,4.37,.77,.44)
+    box(gold,0,5.47,2.34*s,4.37,.1,.52)
+box(brown,0,-.37,3.32,5.18,.7,1.7)
+for i in range(5):box(gold,-1.56+i*.78,-.015,3.3,.033,.036,1.55)
 box(pine,0,2.61,-2.37,5.11,5.42,.27)
 box('efae66',0,2.61,-2.18,4.52,4.86,.2)
 for s in (-1,1):
     for z in (-2.1,2.12):drum(gold,s*2.27,2.72,z,.25,5.46)
     box(pine,s*2.25,2.5,2.25,.53,5,.45)
     ball(cream,s*2.22,2.8,2.55,.24)
-box(pine,0,5.1,0,5.35,.77,5.13)
-box(gold,0,5.47,0,5.39,.1,5.21)
+for s in (-1,1):
+    box(ink,s*2.26,2.17,2.52,.34,1.28,.12)
+    for i in range(2):ball(gold if i else cream,s*2.26,1.93+i*.43,2.63,.19)
 box(ink,0,5.1,2.56,1.96,.54,.08)
 start('stairs')
 for i in range(22):

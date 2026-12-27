@@ -37,4 +37,45 @@ class TripTest {
         val seat=Seat(desk,Point(desk.at.x,desk.at.z-.28f),1.025f,0f,false,"moss",true)
         assertNotNull(plan(listOf(Floor("Loft",items,listOf(seat)),room("")),0,1,"moss"))
     }
+    @Test fun everyStarterCanReachEveryFloor(){
+        fun load(input:String):Floor{
+            val items=mutableListOf<Item>();val seats=mutableListOf<Seat>()
+            input.lines().forEach{
+                val a=it.split("\t")
+                fun n(i:Int)=a[i].toFloat()
+                val id=a[1].toInt()
+                if(a[0]=="item")items.add(Item(id,a[2],Point(n(3),n(4)),n(5),n(6),n(7)))
+                else seats.add(Seat(items.first{it.id==id},Point(n(2),n(3)),n(4),n(5),a[6]=="1",if(a[7]=="-")"" else a[7],a[8]=="1"))
+            }
+            return Floor("sample",items,seats)
+        }
+        val floors=java.io.File("build/routes.tsv").readText().split("\n\n").map(::load)
+        var count=0
+        for((i,f) in floors.withIndex())for(s in f.seats.filter{it.who!=""}){
+            for(dest in floors.indices.filter{it!=i}){
+                val trip=checkNotNull(plan(floors,i,dest,s.who)){"No path from "+s.who+" on "+i+" to "+dest}
+                assertEquals(trip.dest.at,trip.point(trip.finish))
+                assertEquals(1f,trip.door(i,trip.up),.0001f)
+                assertEquals(0f,trip.door(dest,trip.up),.0001f)
+                val length=(trip.finish*30).toInt()
+                var last=s.at
+                for(j in 0..length){
+                    val x=trip.point(j/30f)
+                    assertTrue(x.distance(last)<.28f)
+                    last=x
+                }
+                count++
+            }
+        }
+        assertEquals(160,count)
+    }
+    @Test fun stairsClimbAndDescend(){
+        for(start in 0..1){
+            val t=plan(List(2){room(if(it==start)"ripple" else "")},start,1-start,"ripple",true)!!
+            assertTrue(t.stairs)
+            assertEquals(0f,t.door(start,t.up),.0001f)
+            assertEquals(.5f,t.level((t.up+t.down)/2),.0001f)
+            assertEquals(t.dest.at,t.point(t.finish))
+        }
+    }
 }

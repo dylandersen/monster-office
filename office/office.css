@@ -459,3 +459,9 @@ body[data-floor="0"] #space {background:radial-gradient(ellipse at 48% 40%,#fff9
   #floors{width:max-content}
 }
 @media(max-width:375px){.tools #left,.tools #right,.tools span{display:none}}
+#ride{width:100%;padding:10px 5px;border-radius:20px;color:#245245;background:#dfeddb;font:650 13px var(--display);margin-top:6px}
+#ride:hover{background:#cce6d1}
+.illustrated #ride{display:none}
+body:not(.choosing,.illustrated,.dragging) .distant .seat.empty:not(:hover,:focus-visible,.over) span{opacity:0}
+@media(max-width:375px){#floors button{padding-inline:8px}}
+@media(max-height:540px){#inspector{max-height:calc(100% - 18px);overflow-y:auto}}

@@ -17,7 +17,7 @@ class Performance(assets:AssetManager,id:String) {
         var start=0
         frames=IntArray(169){
             val offset=start
-            start+=13+13*values[offset+12].toInt()
+            start+=13+14*values[offset+12].toInt()
             offset
         }
         check(start==values.size)

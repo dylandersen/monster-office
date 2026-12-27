@@ -977,7 +977,7 @@ def main():
         platform(scene, f"{design['name']} | Display stand", anchor.location, 1.0, 0.095, design["tile"])
 
     center = (0, 0, (rows - 1) * 2.37 / 2 + 0.96)
-    scale = 15.7 if len(characters) > 1 else 3.4
+    scale = max(15.7, 2.37 * rows + 0.8) if len(characters) > 1 else 3.4
     camera = studio_camera(scene, "Roster camera", (0, -24, center[2] + 2), center, scale)
     area_light(scene, "Roster | Key", (-6, -14, center[2] + 4), center, 1850, 13, (1, 0.94, 0.88))
     area_light(scene, "Roster | Fill", (7, -8, center[2]), center, 615, 10, (0.86, 0.94, 1))

@@ -38,10 +38,12 @@ export function journey(rooms,from,index,to,stairs=false){
       })),{x:36.56,z:6.9,y:pitch}];
       for(const p of from<to?flight:flight.reverse())append(p,bottom,undefined,'stairs');
     }else{
-      append(cab,from,1.02,'board');
+      // The doors face positive Z. Enter and leave through the front.
+      for(const p of [{x:31,z:13.55},{x:cab.x,z:13.55},cab])append(p,from,undefined,'board');
       append(cab,from,.68,'close');
       append(cab,to,1.3+1.1*Math.abs(from-to),'ride');
       append(cab,to,.68,'open');
+      for(const p of [{x:cab.x,z:13.55},{x:31,z:13.55}])append(p,to,undefined,'board');
     }
     b.reverse().forEach((p,i)=>append(p,to,i===b.length-1?.86:null,i===b.length-1?'jump':'walk'));
     const travel=points.at(-1).t;

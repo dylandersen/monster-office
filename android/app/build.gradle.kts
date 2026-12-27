@@ -21,6 +21,7 @@ val makeClay by tasks.registering(Exec::class) {
     inputs.files(fileTree("../..") { include("3d/*.js", "3d/models/**/*.glb", "avatar/*.js", "office/*.js", "android/sculpt.mjs") })
     outputs.dir(layout.buildDirectory.dir("clay"))
     outputs.file("build/loft.tsv")
+    outputs.file("build/routes.tsv")
 }
 tasks.named("preBuild") { dependsOn(makeClay) }
 dependencies {

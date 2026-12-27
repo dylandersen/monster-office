@@ -98,7 +98,7 @@ function backdrop(renderer, scene, camera, pickup) {
       const hits=ray.intersectObjects(room.children.filter(m=>m.isInstancedMesh && !m.material.transparent),false);
       for(const hit of hits) {
         const owner=hit.object.userData.owners[hit.instanceId];
-        if(owner) return owner;
+        if(owner>0) return owner;
       }
     },
     setLayout(items,floor,building) {
@@ -144,7 +144,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
   const loaded = new Map();
   const show=theater(scene);
   const cast=ensemble(show);
-  let floor=1,building,trip,rideTime=0,cycle=0,follow,photo,lastPhase;
+  let floor=1,building,trip,rideTime=0,cycle=0,follow,photo,lastPhase,itinerary;
   let weather=0,clock=0,props=[],lastNight=-1;
   const hands=createHands(scene);
   const life=officeLife(scene,canvas,screen,onVisit);
@@ -266,6 +266,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       actor.small=small;
       place(actor,index,plan[index].state);
       actor.update(paused?0:.32+index*.63);
+      cast.replace(crew.get(token),actor);
       crew.get(token)?.dispose();
       crew.set(token,actor);
       scene.add(actor.model);
@@ -373,13 +374,17 @@ export function createWorld(canvas, onProject, onError, onVisit) {
     catch (error) { onError(error); }
   }
 
-  function setFloor(index,rooms){
+  function setFloor(index,rooms,visit){
+    itinerary=visit;
     life.reset();trip=null;rideTime=0;follow=null;cast.reset();
     building=index<0?rooms:null;floor=index;items=null;
     Object.assign(view,home,building?{pitch:.225,yaw:.19}:null);
     const next=building?{items:[],people:rooms.flatMap(r=>r.people)}:rooms[index];
     populate(next.people,next.items);
-    if(building)startRide();
+    if(building){
+      if(visit){trip=visit.trip;trip.actor=trip.index+rooms.slice(0,trip.from).reduce((n,r)=>n+r.people.length,0)}
+      else startRide();
+    }
     aim();
   }
   function startRide(){
@@ -389,7 +394,8 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       const r=building[from];
       for(let k=1;k<=r.people.length;k++){
         const index=(r.people.length-k+cycle-1)%r.people.length;
-        if(!r.people[index] || r.people[index].spot)continue;
+        const absolute=index+building.slice(0,from).reduce((n,r)=>n+r.people.length,0);
+        if(!r.people[index] || r.people[index].spot || cast.reserved(absolute,r.people[index]))continue;
         trip=journey(building,from,index,to,cycle%2===0);
         if(trip){
           trip.actor=index+building.slice(0,from).reduce((sum,r)=>sum+r.people.length,0);
@@ -406,7 +412,11 @@ export function createWorld(canvas, onProject, onError, onVisit) {
     elapsed += dt;
     if (cameraChanged) updateCamera();
     if(!building)life.tick(dt,plan,carried,cast.reserved);
-    if(trip && (rideTime+=dt)>trip.duration){trip=null;cast.reset();startRide()}
+    if(trip && (rideTime+=dt)>trip.duration){
+      trip=null;
+      if(itinerary){itinerary.returnHome();return}
+      startRide();
+    }
     const passenger=trip && tripPose(trip,rideTime);
     show.begin();
     show.lift(building?.length??1,passenger,elapsed);
@@ -484,6 +494,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
     populate, grab, moveTo, release,setFloor,
     photograph(fn){photo=fn;invalidate()},
     celebrate(id){life.reset();cast.cue(id);effect('cheer');invalidate()},
+    perform(number){life.reset();cast.perform(number);effect('cheer');invalidate()},
     climate(sky,mode){weather=sky;clock=mode;invalidate()},
     follow(id){follow=id},
     floorAt(x,y){

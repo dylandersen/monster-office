@@ -85,9 +85,9 @@ class MainActivity:ComponentActivity() {
     private var editing by mutableStateOf(false)
     private var paused by mutableStateOf(false)
     private var revision by mutableIntStateOf(0)
-    private fun play(f:Stage.()->Unit){view.queueEvent{stage.f()}}
-    override fun onCreate(state:Bundle?){
-        super.onCreate(state)
+    private fun play(f:Stage.()->Unit){view.queueEvent{stage.f()};view.requestRender()}
+    override fun onCreate(savedInstanceState:Bundle?){
+        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val art=Art(this)
         selected=art.floors[1].seats.firstOrNull{it.who!=""}?.who.orEmpty()
@@ -143,8 +143,8 @@ class MainActivity:ComponentActivity() {
                         var clock by remember{mutableIntStateOf(0)}
                         val book=hinge?.orientation==FoldingFeature.Orientation.VERTICAL
                         val table=hinge?.orientation==FoldingFeature.Orientation.HORIZONTAL
-                        val wide=book || (!table && (maxWidth>=840.dp || maxHeight<480.dp))
-                        val size=if(book)maxWidth/2-12.dp else if(maxWidth>=1200.dp)412.dp else if(maxWidth<840.dp)284.dp else 360.dp
+                        val wide=book || (!table && (maxWidth>=840.dp || (maxHeight<480.dp && maxWidth>=640.dp)))
+                        val size=if(book)maxWidth/2-12.dp else if(maxWidth>=1200.dp)412.dp else if(maxWidth<840.dp)310.dp else 360.dp
                         val foldHeight=maxHeight/2-12.dp
                         val pane=when{
                             wide-> Modifier.width(size).fillMaxHeight().align(Alignment.CenterEnd)
@@ -226,8 +226,8 @@ class MainActivity:ComponentActivity() {
                                 title={Text("Meet the team")},text={
                                     Column(Modifier.verticalScroll(rememberScrollState())){
                                         Text("Choose someone to invite or visit at their seat.",style=MaterialTheme.typography.bodyMedium)
-                                        for((i,group) in art.cast.values.chunked(10).withIndex()){
-                                            Text(listOf("Garden","Sky","Friends","Weather","Workshop","Woodland")[i],fontWeight=FontWeight.Bold,modifier=Modifier.padding(vertical=10.dp))
+                                        for((family,group) in art.cast.values.groupBy{it.family}){
+                                            Text(family,fontWeight=FontWeight.Bold,modifier=Modifier.padding(vertical=10.dp))
                                             FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){ group.forEach{tile(it,true)} }
                                         }
                                     }
@@ -241,6 +241,18 @@ class MainActivity:ComponentActivity() {
                                     val dest=(level+1)%art.floors.size;paused=false;play{send(dest)}
                                 }){Text("Elevator")}
                                 TextButton(enabled=level>=0,onClick={editing=!editing;val e=editing;play{edit=e}}){Text(if(editing)"Done" else "Edit")}
+                            }
+                            if(level>=0 && !editing){
+                                if(wide) Text("Team scenes",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                                FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                    art.floors[level].events.forEachIndexed{i,event->
+                                        FilledTonalButton(onClick={paused=false;play{perform(i)}},
+                                            contentPadding=PaddingValues(horizontal=13.dp),
+                                            colors=ButtonDefaults.filledTonalButtonColors(containerColor=color.tertiaryContainer,contentColor=color.onTertiaryContainer)){
+                                            Text(event.name)
+                                        }
+                                    }
+                                }
                             }
                             if(wide)Text("Pinch to zoom. Tap a teammate for a close-up.",style=MaterialTheme.typography.bodyMedium)
                         }

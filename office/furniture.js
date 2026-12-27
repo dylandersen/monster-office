@@ -502,7 +502,11 @@ export function furnish(scene, items, architecture=true,level=1,stack=false) {
   if(architecture) {
     if(level!=null) {
       sculpt(at(assembly,35.4,0,10),'lift');
-      if(stack)sculpt(at(assembly,35.4,0,.2),'stairs');
+      if(stack){
+        owner=-1;
+        sculpt(at(assembly,35.4,0,.2),'stairs');
+        owner=0;
+      }
     }
 
     const world=at(assembly,0,0,0);

@@ -21,7 +21,7 @@ export function theater(scene){
   function walk(actor,seat,time){
     const id=actor.id,c=monsters[id].colors[1];
     const {x,z,yaw:a}=seat,base=actor.model.position.y;
-    const glide=['ripple','orbit','wisp','lumen','puddle'].includes(id);
+    const glide=['ripple','orbit','wisp','lumen','puddle','cirrus','halo','gale','nimbus','aurora'].includes(id);
     const speed=glide?5.2:['fig','boba','bloom'].includes(id)?7.4:9.8+id.length%4;
     const step=time*speed,beat=Math.sin(step);
     const lift=glide?.32+.11*beat:.105+Math.abs(beat)*.105;
@@ -37,9 +37,46 @@ export function theater(scene){
       if(!glide)ball(c,x+across*s*.64+along*swing,base+lift+.55+.09*beat*s,z-along*s*.64+across*swing,.33,.47,.35,a,0,beat*s*.39);
     }
   }
-  function party(actor,t){
+  const party=(actor,t)=>cake({ball,box},actor,t);
+  return {
+    walk,party,ball,box,
+    begin(){for(const m of batches)m.count=0},
+    lift(levels,pose,time){
+      for(let i=0;i<levels;i++){
+        const y=i*pitch;
+        const d=pose?Math.hypot(pose.x-cab.x,pose.z-cab.z,pose.y-y):99;
+        const open=d<4.8 && ['board','open','close'].includes(pose.kind)?(pose.kind==='close'?1-pose.phase:pose.kind==='open'?pose.phase:Math.min(1,(4.8-d)*.72)):0;
+        for(const s of [-1,1]){
+          box(green,cab.x+s*(1+open*.87),y+2.29,12.27,1.97-open*1.74,4.58,.15);
+          box(honey,cab.x+s*(.1+open*1.7),y+2.29,12.37,.06,4.17,.04);
+        }
+        for(let j=0;j<levels;j++)ball(j===i?honey:cream,35.4+(j-(levels-1)/2)*.31,y+5.1,12.66,.16,.16,.05);
+        if(levels===1)box(honey,35.4,-.105,10,4.25,.2,4.25);
+        const landing=pose?.kind==='ride' && Math.abs(pose.y-y)<1.35;
+        for(const s of [-1,1]){
+          box(landing?cream:honey,cab.x+s*.98,y+3.7,12.4,.6,.063,.05);
+          for(const v of [-1,1])box(landing?cream:honey,cab.x+s*.98+v*.16,y+3.96,12.4,.45,.065,.051,0,-v*.62);
+        }
+        if(i<levels-1)for(const s of [-1,1])box(0x295551,35.4+s*2.21,y+9.1,7.81,.28,8.4,.31);
+      }
+      if(pose && ['ride','close','open'].includes(pose.kind) || pose?.kind==='board' && Math.abs(pose.z-10)<3.56 && pose.x===35.4){
+        box(honey,35.4,pose.y-.1,10,4.12,.2,4);
+        box(green,35.4,pose.y+1.55,8.17,4.12,3.35,.23);
+        box(honey,35.4,pose.y+3.22,10,4.12,.2,4);
+        for(const side of [-1,1])box(green,35.4+side*1.96,pose.y+1.55,10, .16,3.25,.16);
+      }
+    },
+    end(){
+      for(const m of batches)if(m.count){
+        m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;
+      }
+    },
+    dispose(){for(const m of batches){m.removeFromParent();m.geometry.dispose();m.dispose()}material.dispose()}
+  };
+}
+export function cake({ball,box},actor,t){
     // Blow out the little candle. A beat of quiet, then the paper shower.
-    const {x,y,z}=actor.model.position;
+    let {x,y,z}=actor.model.position;
     const c=monsters[actor.id].colors[1];
     const k=Math.min(1,t*2,(4.6-t)*2);
     const pulse=(center,w)=>Math.max(0,1-Math.abs(t-center)/w)**2;
@@ -48,7 +85,9 @@ export function theater(scene){
     actor.facePose[3]=k*Math.sin(t*10)+puff*1.6;
     actor.model.position.y+=leap*.61;
     actor.model.scale.y*=1-.14*pulse(2.1,.32)+.12*leap;
-    const b=y+.47+.22*k+.08*Math.sin(t*4);
+    const b=y+.32+.14*k+.08*Math.sin(t*4);
+    const shift=-.53+.52*puff;
+    x+=shift;
     for(const s of [-1,1])ball(c,x+s*.56,b,z+.72,.36*k,.35*k,.44*k);
     ball(cream,x,b,z+.98,1.4*k,.16*k,1.33*k);
     ball(0xbd6c43,x,b+.21*k,z+.98,.9*k,.59*k,.9*k);
@@ -62,32 +101,3 @@ export function theater(scene){
       box([cherry,honey,green,cream][j%4],x+r*Math.cos(angle),y+.55+h,z+r*Math.sin(angle),.105*k,.19*k,.07*k,u*10,j+u*9);
     }
   }
-  return {
-    walk,party,ball,box,
-    begin(){for(const m of batches)m.count=0},
-    lift(levels,pose,time){
-      for(let i=0;i<levels;i++){
-        const y=i*pitch;
-        const d=pose?Math.hypot(pose.x-cab.x,pose.z-cab.z,pose.y-y):99;
-        const open=d<4 && pose.kind!=='ride'?(pose.kind==='close'?1-pose.phase:pose.kind==='open'?pose.phase:Math.min(1,(4-d)*.75)):0;
-        for(const s of [-1,1]){
-          box(green,cab.x+s*(1+open*.87),y+2.29,12.27,1.97-open*1.74,4.58,.15);
-          box(honey,cab.x+s*(.1+open*1.7),y+2.29,12.37,.06,4.17,.04);
-        }
-        for(let j=0;j<levels;j++)ball(j===i?honey:cream,35.4+(j-(levels-1)/2)*.31,y+5.1,12.66,.16,.16,.05);
-        if(i<levels-1)for(const s of [-1,1])box(0x295551,35.4+s*2.21,y+9.1,7.81,.28,8.4,.31);
-      }
-      if(pose?.kind==='ride'){
-        box(honey,35.4,pose.y-.1,10,4.12,.2,4);
-        box(green,35.4,pose.y+1.55,8.17,4.12,3.35,.23);
-        box(honey,35.4,pose.y+3.22,10,4.12,.2,4);
-      }
-    },
-    end(){
-      for(const m of batches)if(m.count){
-        m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;
-      }
-    },
-    dispose(){for(const m of batches){m.removeFromParent();m.geometry.dispose();m.dispose()}material.dispose()}
-  };
-}

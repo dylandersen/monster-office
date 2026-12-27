@@ -51,6 +51,8 @@ for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(e
 for(const button of document.querySelectorAll('.poses button,.moves button')) {
   button.insertAdjacentHTML('afterbegin',icon(button.dataset.state||button.id));
 }
+import {journey} from './transit.js';
+import {sceneNames} from './ensemble.js';
 const syncTour=picker($('tour'),icon);
 const syncDetails=picker($('details'),icon);
 const syncTeam=picker($('team'),icon);
@@ -100,12 +102,14 @@ function persist(){
     localStorage.setItem(store,JSON.stringify(rooms[1]));
   }catch{}
 }
-function switchFloor(index){
+function switchFloor(index,visit){
   if(drag || !Number.isInteger(index) || index>=levels.length || index< -1 || (index<0 && !world))return;
   const tower=index<0;
   choose();closeEditor();visits.clear();
   undo.length=redo.length=0;
-  currentFloor=index;effect('click');
+  currentFloor=index;
+  if(!tower)sceneNames[index].forEach((name,j)=>$('team').options[j+1].textContent=name);
+  effect('click');
   document.body.classList.toggle('tower',tower);
   document.body.dataset.floor=index;
   $('space').querySelector('h1').textContent=tower?'Headquarters':index===1?'The loft':levels[index];
@@ -118,9 +122,9 @@ function switchFloor(index){
     $('count').textContent=rooms.reduce((n,r)=>n+r.people.filter(Boolean).length,0)+' teammates';
   }
   $('tour').value='';syncTour();
-  world?.setFloor(index,rooms);
+  world?.setFloor(index,rooms,visit);
   if(!preference.matches)$('scene').animate?.([{transform:tower?'scale(1.12)':'scale(.78)',opacity:.4},{transform:'scale(1)',opacity:1}],{duration:480,easing:'cubic-bezier(.2,.8,.2,1)'});
-  message(tower?'Select a floor to visit':undefined);
+  message(visit?.title??(tower?'Select a floor to visit':undefined));
 }
 let items=room.items,plan=room.people,seats=seatsFor(items,plan);
 let editing=false, activeItem, screen, unit;
@@ -220,6 +224,7 @@ function message(text) {
   if(text)feedback=setTimeout(()=>$('hint').classList.remove('feedback'),2200);
 }
 function refresh() {
+  if(currentFloor<0)return;
   const count = plan.filter(p=>p && !p.spot).length;
   $('count').textContent = count + ' of ' + seats.filter(s=>!s.standing).length + ' seats filled';
   $('undo').disabled = !undo.length;
@@ -366,6 +371,8 @@ function showInspector(i) {
   $('portrait').setAttribute('type',id);
   $('cheer').lastChild.textContent=monsters[id].trick?'Perform':'Cheer';
   $('cheer').title=monsters[id].description;
+  $('ride').hidden=!!plan[i].spot || illustrated;
+  $('ride').textContent='Take the elevator to '+levels[(currentFloor+1)%levels.length];
   $('who').textContent = monsters[id].name;
   $('where').textContent = seats[i].name;
   for (const el of inspector.querySelectorAll('[data-state]')) el.setAttribute('aria-pressed',String(el.dataset.state===state));
@@ -392,6 +399,10 @@ $('team').onchange=e=>{
   e.target.selectedIndex=0;
   syncTeam();
   if(!plan.some(Boolean))return message('Add monsters from the roster first');
+  if(scene.startsWith('act')){
+    if(plan.filter(Boolean).length<2)return message('Choose two or more teammates first');
+    choose();fitRoom();pause(false);world?.perform(+scene.slice(-1));message(title);return;
+  }
   save(scene==='empty'?plan.map(()=>null):stageTeam(seats,plan,scene),
     (scene==='empty'?'Seats cleared':title)+' · Undo to restore');
   if(editing)switchTab(false);
@@ -417,6 +428,14 @@ $('photo').onclick=()=>world?.photograph(canvas=>{
   const a=document.createElement('a');
   a.download='monster-office-'+(levels[currentFloor]??'HQ')+'.png';a.href=image.toDataURL();a.click();
 });
+$('ride').onclick=()=>{
+  const home=currentFloor,to=(home+1)%levels.length;
+  const trip=journey(rooms,home,inspect,to);
+  if(!trip)return message('A clear aisle and a free seat are needed in '+levels[to]);
+  const title=monsters[plan[inspect].id].name+' · '+levels[home]+' to '+levels[to];
+  pause(false);
+  switchFloor(-1,{trip,title,returnHome:()=>switchFloor(home)});
+};
 $('cheer').onclick=()=>{
   const id=plan[inspect].id;
   $('look').click();pause(false);world?.celebrate(id);
@@ -481,8 +500,10 @@ $('tour').onchange=e=>{
   choose();
   const obj=landmark(e.target.value);
   if(!obj)return fitRoom();
-  const distance=['meeting','grove'].includes(obj.type)?4.15:5.8;
-  world?.focus({...obj,y:catalog[obj.type][3]},distance);
+  world?.follow(null);
+  const scale={patisserie:3.4,automaton:3.7,printer:4.6,lagoon:2.85,plumtree:3.55,scope:3.5,booth:4.8,meeting:4.15,grove:4.15};
+  const elevation={patisserie:3.65,automaton:4,printer:2.3,lagoon:1.1,plumtree:4,scope:4,booth:1.5};
+  world?.focus({...obj,y:elevation[obj.type]??catalog[obj.type][3]},scale[obj.type]??5.8);
 };
 $('scale').onclick=$('fit').onclick=fitRoom;
 $('left').onclick=() => world?.turn(-.22,0);
@@ -890,6 +911,7 @@ function showIllustrations(error) {
   if (illustrated) return;
   if(drag) end({pointerId:drag.pointer},true);
   illustrated = true;
+  for(const opt of $('team').options)if(opt.value.startsWith('act'))opt.disabled=true;
   console.warn('Using the illustrated office.', error);
   clearTimeout(startupTimer);
   const previous = world;

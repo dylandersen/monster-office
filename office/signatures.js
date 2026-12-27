@@ -20,7 +20,13 @@ export function signature(show,actor,t,action=monsters[actor.id].trick){
   const wave=sin(t*5.6),f=2*pi*p;
   const scale=model.scale.x/actor.scale;
   let look=sin(f),lookY=arc,arm=.75+arc*.47,swing=.18*wave;
+  // Pull the finished object away from the actor's eyeline for the reveal.
+  // Hands use the unshifted local origin so the free paw can counterbalance.
+  const reveal=ease((t-2.77)/1.1);
+  let offsetX=0,offsetY=0,propSize=1;
   function put(shape,color,u,v,w,l,h=l,d=l,turn=0,roll=0,tilt=0){
+    u=offsetX+propSize*u;v=offsetY+propSize*v;
+    l*=propSize;h*=propSize;d*=propSize;
     shape(color,x+(u*ca+w*sa)*scale,y+v*scale,z+(w*ca-u*sa)*scale,l*k*scale,h*k*scale,d*k*scale,a+turn,roll,tilt);
   }
   const b=(...args)=>put(show.ball,...args),q=(...args)=>put(show.box,...args);
@@ -57,9 +63,9 @@ export function signature(show,actor,t,action=monsters[actor.id].trick){
       cloud(h,0x8276ba);
       for(let j=0;j<3;j++)q(yellow,.73+(j%2)*.14,h-.21-j*.34,.13,.24,.54,.16,0,j%2?-.96:.67);
       model.position.y+=.38*k*(pulse(t,2,.44)+pulse(t,2.6,.3));break;
-    case 'sunrise':sun(1.07+1.43*ease((t-.94)/2));arm=.56+1.31*p;lookY=p;break;
+    case 'sunrise':offsetX=-1.02*(1-p);sun(1.29+1.33*ease((t-.94)/2));arm=.56+1.31*p;lookY=p;break;
     case 'plane':{
-      const x=-.71+3.2*sin(f),y=.89+arc*2.02;
+      const x=-.93+2.4*sin(f),y=1.22+arc*1.78;
       look=x;swing=.37*hit;
       for(const s of [-1,1])q(cream,x,y,.98+s*.21,.99,.065,.54,s*.35,.27*cos(f),s*.23);
       q(blue,x,y-.11,.98,.64,.23,.06,0,.27*cos(f));break;
@@ -92,11 +98,14 @@ export function signature(show,actor,t,action=monsters[actor.id].trick){
       for(let j=0;j<17;j++)b(pink,-.66+j*.077,.79+arc*sin(pi*j/16),1.24,.109);
       q(brown,.49,1.12,1,.065,1.17,.068,0,.35*wave);break;
     case 'robot':
+      offsetX=-.75;offsetY=.18;propSize=.86;look=-.85;
+      arm=.83+arc*.28;
       q(teal,0,.7,.97,1.07,.61,.63);
       q(cream,0,1.11+(1-p)*.87,.97,.93,.65,.62,0,.23*(1-p));
       for(const s of [-1,1])b(p>.88?yellow:ink,s*.19,1.1+(1-p)*.87,1.29,.15);
       if(p>.8)star(0,1.86,1,.36);break;
     case 'hammer':{
+      offsetX=.72;propSize=.9;look=.92;
       const hammer=Math.max(0,sin((t-.85)*6))**3;
       q(ink,0,.52,1.23,1.15,.21,.75);
       q(brown,.56,1.25+.34*hammer,.97,.13,.95,.13,0,.44+hammer);
@@ -104,6 +113,8 @@ export function signature(show,actor,t,action=monsters[actor.id].trick){
       model.rotation.x+=.19*(1-hammer)*k;arm=1+.42*hammer;break;
     }
     case 'ink':
+      offsetX=-.57-.49*reveal;offsetY=-.16+.56*reveal;propSize=.85;
+      arm=.61+.52*reveal;
       q(cream,0,1,1,1.4,1,.06);
       for(let j=0;j<17*p;j++)b(ink,-.52+.062*j,1+.19*sin(j*.72),1.05,.093);
       q(teal,-.48+1.07*p,1.37+.19*sin(p*12),1.08,.088,.84,.1,0,-.22);
@@ -114,6 +125,7 @@ export function signature(show,actor,t,action=monsters[actor.id].trick){
       b(red,.49*wave,1.67,.54,.29);
       model.rotation.z+=k*wave*.23;break;
     case 'gear':
+      offsetX=.81+.2*reveal;offsetY=.22+.76*reveal;propSize=.85;look=.86;
       wheel(0,1.19,1,.52,teal);
       for(let i=0;i<8;i++)q(yellow,.69*sin(f*2+i*pi/4),1.19+.69*cos(f*2+i*pi/4),1,.23,.29,.23,0,-f*2-i*pi/4);
       arm=1.31;swing=.37*cos(2*f);break;
@@ -125,12 +137,15 @@ export function signature(show,actor,t,action=monsters[actor.id].trick){
       }
       break;
     case 'flash':
+      offsetX=-.86*(1-arc);offsetY=-.13-.21*reveal;look=-.89*reveal;
       q(teal,0,arm,1,1.14,.72,.54);
       b(blue,0,arm,1.29,.55,.55,.21);
       q(cream,-.35,arm+.45,1,.32,.23,.24);
       star(-.35,arm+.49,1.37,.065+1.36*pulse(t,2.6,.42),white);
       actor.body?.material.uniforms.opening.value.multiplyScalar(1-pulse(t,2.6,.45));break;
     case 'stitch':
+      offsetX=-.44-.5*reveal;offsetY=-.19+.37*reveal;propSize=.81;
+      arm=.63+.32*reveal;look=-.68;
       q(blue,0,.93,1,1.27,.83,.11);
       for(let i=0;i<9*p;i++)q(cream,-.52+i*.13,1,1.08,.04,.17,.047,0,.61);
       q(ink,-.52+1.1*p,1.23+.25*wave,1.11,.045,.68,.05,0,-.44);
@@ -139,6 +154,7 @@ export function signature(show,actor,t,action=monsters[actor.id].trick){
       for(let i=0;i<5;i++)b(cream,-.68-(timePhase(t,i)*.95),.29+.09*i,0,.19+.2*timePhase(t,i));
       model.position.x+=k*sin(f)*.48;spine[0]+=k*.18;arm=.57;swing=.23*sin(t*14);break;
     case 'sprout':
+      offsetX=.78;offsetY=.08;propSize=.85;look=.87;
       q(brown,0,.7,.99,.63,.49,.61);
       q(leaf,0,1+p*.41,1,.08,.22+.86*p,.08);
       for(const s of [-1,1])b(leaf,s*.22*p,1.12+p*.81,1,.59*p,.25,.34,0,s*.48);break;
@@ -158,12 +174,15 @@ export function signature(show,actor,t,action=monsters[actor.id].trick){
       for(const s of [-1,1])for(let i=1;i<=3;i++)b(blue,s*(.94+.21*i),1.11,0,.09,(.41+.26*i)*(.68+.31*wave),.12);
       arm=1.24;facePose[3]=1+wave;break;
     case 'fan':
+      propSize=.86;offsetX=-.71-.45*reveal;offsetY=.19*wave;
+      look=-.87;spine[3]+=.21*wave*k;
       for(let i=-4;i<=4;i++){
         const r=i*.24*p;
         q(i%2?leaf:mint,.77*sin(r),.78+.52*cos(r),.99,.31,1.25,.09,0,-r);
       }
       arm=.93;break;
     case 'pages':
+      propSize=.84;offsetY=-.07;offsetX=-.58;look=-.68;
       for(let i=0;i<9;i++){
         const a=pi*ease((t-.66-i*.21)/1.2);
         q(i%8?cream:teal,.43*cos(a),.75+.43*sin(a),1,.89,.059,.84,0,a);
@@ -173,6 +192,7 @@ export function signature(show,actor,t,action=monsters[actor.id].trick){
       for(let j=-4;j<=4;j++)b(j%2?red:cream,.55+j*.31*(.32+.68*p),2.43-.037*j*j,.62,.48,.44,.94);
       drops(3.3);arm=1.14;break;
     case 'bow':
+      offsetX=-.43-.46*arc;offsetY=-.19+.24*arc;propSize=.77;
       model.rotation.x+=k*arc*.63;
       flower(.48,.77,1.14,1.1);flower(-.28,.78,.98,.82);lookY=-arc;
       break;
@@ -180,11 +200,21 @@ export function signature(show,actor,t,action=monsters[actor.id].trick){
       for(let j=0;j<12;j++)b(j%2?cream:blue,-1.22+j*.22,.21+.22*sin(f+j*.62),1,.13+.07*sin(t*5+j));
       spine[0]+=k*.26*look;break;
     case 'roll':
+      offsetX=.71;offsetY=.17+.61*arc;look=.8;
       b(0xda8b51,0,.95+.42*arc,1,.98,.98,.43);
       for(let j=0;j<31;j++){const r=j*.013;b(cream,r*sin(j*.41+f),.95+.42*arc+r*cos(j*.41+f),1.22,.1)}
       break;
   }
-  for(const s of [-1,1])b(monsters[actor.id].colors[1],s*.65,arm+s*swing,.74,.37,.38,.38);
+  const hand=offsetX;
+  offsetX=offsetY=0;propSize=1;
+  for(const s of [-1,1]){
+    const reach=hand*s>0;
+    const h=arm+s*swing;
+    const u=reach?hand:s*.65;
+    const c=monsters[actor.id].colors[1];
+    if(Math.abs(u)>.76)b(c,(u+s*.51)*.5,.46+h*.44,.54,.28,.28,.73,0,0,-.3);
+    b(c,u,h,.74,.37,.38,.38);
+  }
   spine[1]+=k*(.17*wind-.17*hit+.09*reply);
   spine[2]+=k*.18*look;
   spine[3]+=.16*k*sin(5*t-.7);
