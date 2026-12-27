@@ -8,25 +8,26 @@
   <!-- chat-transport -->
   <title>3D Studio · Monster Office</title>
   <link rel="icon" href="../favicon.png" type="image/png">
-  <link rel="stylesheet" href="../styles.css?v=0.3.0">
-  <link rel="stylesheet" href="./studio.css?v=0.3.0">
+  <link rel="stylesheet" href="../styles.css?v=0.4.0">
+  <link rel="stylesheet" href="./studio.css?v=0.4.0">
   <!-- Keep the full module graph together across Studio upgrades, including
        lazy stage imports. The previous runtime lacks the merged mesh API. -->
   <script type="importmap">
   {
     "imports": {
-      "../avatar/index.js": "../avatar/index.js?v=0.3.0",
-      "../avatar/element.js": "../avatar/element.js?v=0.3.0",
-      "../avatar/monsters.js": "../avatar/monsters.js?v=0.3.0",
-      "../avatar/render.js": "../avatar/render.js?v=0.3.0",
-      "./element.js": "./element.js?v=0.3.0",
-      "./motion.js": "./motion.js?v=0.3.0",
-      "./chat.js": "./chat.js?v=0.3.0",
-      "./stage.js": "./stage.js?v=0.3.0",
-      "./software.js": "./software.js?v=0.3.0",
-      "./clay.js": "./clay.js?v=0.3.0",
-      "./model-source.js": "./model-source.js?v=0.3.0",
-      "./vendor/stage-runtime.js": "./vendor/stage-runtime.js?v=0.3.0"
+      "../avatar/index.js": "../avatar/index.js?v=0.4.0",
+      "../avatar/element.js": "../avatar/element.js?v=0.4.0",
+      "../avatar/monsters.js": "../avatar/monsters.js?v=0.4.0",
+      "../avatar/render.js": "../avatar/render.js?v=0.4.0",
+      "./element.js": "./element.js?v=0.4.0",
+      "./acting.js": "./acting.js?v=0.4.0",
+      "./motion.js": "./motion.js?v=0.4.0",
+      "./chat.js": "./chat.js?v=0.4.0",
+      "./stage.js": "./stage.js?v=0.4.0",
+      "./software.js": "./software.js?v=0.4.0",
+      "./clay.js": "./clay.js?v=0.4.0",
+      "./model-source.js": "./model-source.js?v=0.4.0",
+      "./vendor/stage-runtime.js": "./vendor/stage-runtime.js?v=0.4.0"
     }
   }
   </script>
@@ -164,12 +165,12 @@
       <a class="brand" href="../"><span class="brand-mark"><bot-avatar type="moss" size="26" paused aria-hidden="true"></bot-avatar></span> Monster Office</a>
       <span>60 animated 3D models · MIT license</span>
       <a href="../office/?v=4">Visit the office</a>
-      <a href="../downloads/monster-office-0.3.0.tgz" download>React package <span data-icon="download"></span></a>
+      <a href="../downloads/monster-office-0.4.0.tgz" download>React package <span data-icon="download"></span></a>
       <a href="./monster-office-3d-kit.zip" download>3D source ZIP <span data-icon="download"></span></a>
     </div>
   </footer>
   <script>
-    import('./studio.js?v=0.3.0').catch(error => {
+    import('./studio.js?v=0.4.0').catch(error => {
       console.error(error);
       document.getElementById('preview-status').textContent = location.protocol === 'file:'
         ? 'Start the local server to load the 3D models.'

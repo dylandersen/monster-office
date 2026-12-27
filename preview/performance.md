@@ -1,35 +1,37 @@
-# MonsterOffice 0.3.0 preview
+# Monster Office 0.4.0 preview
 
-**No live browser frame rates have been measured for 0.3.0.** The model totals below come from the local GLBs. The browser measurements at the end of this page cover earlier releases.
+## Browser measurements
 
-## Model cost
+On December 27, 2026, the 40-resident building ran at **60.00 fps** normally and **59.26 fps at 4× CPU throttling**. The targets were 60 and 30 fps. The baseline was captured on the original 12-resident loft before changes. The new loft row isolates the change in the same starting room.
 
-Each row covers the same 30 characters. Sizes are GLB file bytes before HTTP compression, summed across the roster. The triangle counts include the body and both eyes. The draw column describes how the WebGL renderer submits a single portrait.
+| View | CPU | Mean frame | p95 | FPS | Draws | Triangles | Encoded bytes | JS heap, bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original loft, 12 | 1× | 16.74 ms | 16.7 ms | 59.75 | 17 | 47,994 | 2,504,115 | 39,054,325 |
+| Original loft, 12 | 4× | 16.67 ms | 16.7 ms | 60.00 | 18 | 46,816 | 2,504,115 | 28,234,913 |
+| Updated loft, 12 | 1× | 16.67 ms | 16.7 ms | 60.00 | 20 | 57,036 | 2,745,985 | 30,924,610 |
+| Updated loft, 12 | 4× | 16.74 ms | 16.8 ms | 59.75 | 21 | 52,126 | 2,745,985 | 34,850,268 |
+| Headquarters, 40 | 1× | 16.67 ms | 16.8 ms | 60.00 | 54 | 189,522 | 4,123,417 | 71,385,104 |
+| Headquarters, 40 | 4× | 16.87 ms | 16.7 ms | 59.26 | 54 | 188,250 | 4,123,417 | 69,224,393 |
 
-| Models | Total bytes | Total triangles | Largest mesh set in triangles | Web draws per portrait |
+[Benchmark](../tests/benchmark.cjs) runs installed headless Chrome 159 on macOS with the Apple M5 Max via ANGLE Metal. The viewport is 1440 × 900 at DPR 1. It records 240 rendered animation frames at each CPU rate after a four-second warmup. Chrome DevTools Protocol applies CPU throttling to the same loaded page. FPS is the reciprocal of the average animation frame interval. Draws and triangles are medians counted at the WebGL 2 entry points, including instanced draws. Encoded size sums navigation and resource body sizes after warmup. JS heap is a point sample, excludes GPU allocations and varies with garbage collection. The frame cap is about 60 Hz. These samples cover a stationary camera with the simulation running. Dragging, zooming and floor changes rebuild the room cache.
+
+To repeat, run `python3 3d/serve.py --guide-only`, then `node tests/benchmark.cjs` and `node tests/benchmark.cjs '?floor=0'` from the checkout with `@playwright/test` available via `NODE_PATH`. See the [build guide](../3d/README.md#standalone-files-and-tests).
+
+## Models and loading
+
+| Model set | GLB bytes | Triangles | Largest mesh set per character | Body draws |
 | --- | ---: | ---: | ---: | ---: |
-| 0.2.0 | 5,882,728 | 316,645 | 16,355 | 3 |
-| 0.2.1 full | 3,984,964 | 244,545 | 12,874 | 1 |
-| 0.2.1 compact | 1,389,916 | 65,481 | 3,376 | 1 |
-| **0.3.0 full** | **3,989,660** | **244,831** | **12,913** | **1** |
-| **0.3.0 compact** | **1,391,748** | **65,588** | **3,372** | **1** |
+| 60 full | 8,447,460 | 523,935 | 14,573 | 1 |
+| 60 compact | 2,921,076 | 140,604 | 3,819 | 1 |
 
-The 0.3.0 compact set uses **65% fewer bytes and 73% fewer triangles** than the full set. Individual compact GLBs range from 37,728 to 63,000 bytes. The [eight new expressions](eyes-3d.png) added 4,696 bytes to the full set and 1,832 bytes to the compact set compared with 0.2.1. [Per-mesh dimensions, materials and triangle counts](model-stats.csv)
+[Per-mesh measurements](model-stats.csv) come from the Blender round trip. The web office loads compact models for visible floors first. A direct Garden opening fetched only seven compact GLBs. Zoomed portraits request full geometry. The static room is rendered into color and depth textures. Animated characters, moving props and lighting reuse that cache. Hidden documents stop submitting frames. The standalone office is **17,300,267 bytes** and Studio is **16,192,986 bytes**, including both model sets, typefaces and runtime.
 
-## Rendering and loading
+## Checks
 
-- The [WebGL renderer](../3d/clay.js) combines the clay body and two blinking eyes into one mesh per portrait. A vertex shader moves the eyelids. The optional stage shadow draws separately.
-- Embedded portraits load on entering the viewport. The compact model covers sizes up to 96 CSS pixels. The [standalone Studio](../downloads/monster-office-studio.html) and [standalone office](../downloads/monster-office-workroom.html) each include both sizes of all characters for offline use. Their file sizes include the full model library.
-- The [office](../office/world.js) uses one WebGL context. It loads compact models first and requests full models for visible characters at close range. All visible [keyboard hands](hands.png) share one additional draw.
-- The office caches the room’s color and depth between camera and layout changes. Depth keeps the laptop screen in front of the typing hands as they move. Camera moves refresh this cache. Layout changes also rebuild furniture and refresh shadows. While dragging, the renderer draws the selected model or furniture group separately with the same orthographic camera. The static room updates at pickup and drop. Hidden tabs stop requesting frames.
-
-## Current checks
-
-All 60 GLBs passed Khronos glTF Validator with zero errors and warnings. Blender 5.3 imported both sizes, checked dimensions and materials, and sampled the spin, hop and blink over the four-second loop.
-
-The [seating test](../tests/seating.mjs) samples 30 characters at two resolutions in seven activities across the 19 starter seats. Each combination includes a still pose and five seconds of motion at 15 samples per second. All **606,480 body poses** cleared the bounds of their furniture, including the laptop and sofa back, with a 0.008-unit gap above the seat reference height. The combined motion bounds also stayed separate for all 171 pairs of seats. This test covers body geometry. The keyboard hands use a separate animated mesh.
-
-The [Studio test](../tests/studio.cjs) exercises the software triangle renderer and camera controls. The [office startup test](../tests/office-startup.cjs) uses a simulated graphics device to exercise editing and recovery. See [build and test commands](../3d/README.md#rebuild-the-assets) for these offline checks and the separate [browser tests](../tests/browser.cjs).
+- Khronos validation reported zero warnings and errors across 120 GLBs. The browser checked both sizes for clipping and one body draw. The seating sweep tested 2,234,400 poses covering all 60 characters, two sizes, 35 loft seats, seven activities and 76 samples. The lowest contact gap remained 0.008 world units.
+- The [headquarters regression](../tests/headquarters.mjs) checks 160 elevator and 66 stair round trips. Five half-hour simulations observed 1,116 errands with a minimum simultaneous walker separation of 1.642 units. The combined building ran a further simulated half hour with 35 visits and 251 errands, peaking at four travelers. These tests compare moving characters and detect stuck trips in the starter layouts. They do not prove clearance for every custom layout.
+- The [browser scenario](../tests/building.cjs) checked legacy save migration, floor shortcuts, sound, weather, lighting, photo output, an elevator visit and both offline downloads. Mobile placement, keyboard access, reduced motion, first-frame recovery and the illustrated fallback have separate tests.
+- The [Android game](../android/README.md) passed seven JVM tests. Android lint reported zero errors and four dependency update suggestions. The browser numbers above do not measure Android performance.
 
 ## Historical browser measurements
 

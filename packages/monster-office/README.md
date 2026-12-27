@@ -1,6 +1,6 @@
 # MonsterOffice
 
-Drop a friendly, transparent 3D monster into a React chat. All 30 characters share the same component and animation states. The default avatar is Moss at 64 px.
+Drop a friendly, transparent 3D monster into a React chat. All 60 characters share the same component and animation states. The default avatar is Moss at 64 px.
 
 [Open the 3D Studio](https://dylandersen.github.io/monster-office/3d/) · [Try the chat demo](https://dylandersen.github.io/monster-office/3d/#chat-demo) · [Meet the cast and customize the models](https://github.com/dylandersen/monster-office#readme).
 
@@ -45,5 +45,18 @@ Use `listening` while receiving a request, `thinking` while planning, `reading` 
 | bramble | sorbet | eclipse | scallop |
 | bloom | boba | flit | pinch |
 | — | miso | — | lumen |
+
+| Weather | Workshop | Woodland |
+| --- | --- | --- |
+| `cirrus` | `spool` | `sprig` |
+| `gale` | `socket` | `chestnut` |
+| `sol` | `rivet` | `pollen` |
+| `nimbus` | `quill` | `bark` |
+| `drift` | `bell` | `fern` |
+| `kite` | `sprocket` | `bram` |
+| `halo` | `pixel` | `morel` |
+| `glimmer` | `lens` | `velvet` |
+| `breeze` | `thimble` | `scoot` |
+| `aurora` | `skein` | `nutmeg` |
 
 Created by Dylan Andersen. The artwork and code are MIT licensed. The bundled Three.js runtime includes its MIT license in `dist/3d/vendor/`.
