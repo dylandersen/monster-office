@@ -20,6 +20,12 @@ export function bakeShore(out,kit,shadow){
     const draw=(shape,c,...args)=>room.add(kit.index(shape),c,matrix(...args));
     const slab=(...args)=>draw('brick',...args),soft=(...args)=>draw('plush',...args);
     const round=(...a)=>draw('bead',...a),bar=(...a)=>draw('rivet',...a);
+    const trim=(...a)=>draw('batten',...a),pin=(...a)=>draw('pier-pin',...a);
+    function link(color, a, b, diameter){
+      const [x,y,z]=a,[u,v,w]=b, length=Math.hypot(u-x,v-y,w-z);
+      pin(color,(x+u)*.5,(y+v)*.5,(z+w)*.5,diameter,length+.019,diameter,
+        Math.atan2(w-z,v-y),0,Math.asin((x-u)/length));
+    }
     const spot=(x,y,z,w,d)=>room.add(shadow,0xffffff,matrix(x,y,z,w,d,1,-PI/2),false,true);
     function mount(id,x,y,z,s=1,yaw=0){
       const place=matrix(x,y,z,s,s,s,0,yaw);
@@ -29,6 +35,7 @@ export function bakeShore(out,kit,shadow){
     const enamel=port?teal:pine;
     const left=port?-36.5:-91,right=port?91:45.5;
     const mid=(left+right)/2;
+    const outward=port?1:-1,outer=outward*91,stop=outward*88.5;
     const base=-6.84;
     const pavement=base+.214;
     const wall=port?-29:-23.97, end=port?33.74:38.13;
@@ -174,8 +181,8 @@ export function bakeShore(out,kit,shadow){
 
     start(14);
     const water=-12.8;
-    // The banks continue off the edges of the harbor, leaving a navigable
-    // channel between them. The facing remains visible from the cable car.
+    // Two islands with a navigable channel between them. The long base
+    // bevels need short infill at the ends to support the corner lots.
     const support=(x,z,w,d,soil=true)=>{
       slab(granite,x,(water+base-1.2)*.5,z,w,base-water+.75,d);
       slab(0xa08c78,x,base-1.21,z,w+.41,1.503,d+.273);
@@ -183,6 +190,14 @@ export function bakeShore(out,kit,shadow){
       slab(soil?0x92b760:0xd9bd94,x,base-.162,z,w+.447,.386,d+.447);
     };
     support(mid,-11,right-left,101.717);
+    // Short return walls close the seam behind the last road bollards.
+    for(const x of [left,right]){
+      slab(0x968578,x,base-3.217,38.537,1.568,5.977,3.742);
+      soft(0xbca895,x,base-3.224,39.847,1.907,5.414,1.625);
+      slab(sand,x,base-.411,37.817,1.353,.519,4.238);
+    }
+    slab(0xb99e81,outer-outward*.518,base-.633,28.73,2.589,1.092,22.979);
+    slab(0xe9d2a9,outer-outward*.687,base-.104,27.883,2.869,.358,24.014);
     for(const side of [-1,1]){
       const x=side<0?left:right;
       for(let j=0;j<29;j++){
@@ -200,7 +215,7 @@ export function bakeShore(out,kit,shadow){
         const r=1.631+.566*cos(j*3.612+set);
         round(j%2?0x626d7d:0x89a092,x,water+.137,40.584,2.313*r,1.417*r,2.462*r);
       }
-      if(j%5===1 && Math.abs(x-(m-12.42))>5){
+      if(j%5===1 && Math.abs(x-(m-12.42))>5 && Math.abs(x-outer)>3.42){
         bar(wood,x,base-2.21,40.942,1.42,7.676);
         bar(sand,x,base+1.581,40.942,1.441,.33);
       }
@@ -273,22 +288,65 @@ export function bakeShore(out,kit,shadow){
     const curb=port?left+.32:right-.32;
     const paving=port?0xe9ceac:0xe4bd94;
     slab(paving,m,base+.068,17.909,w+3.58,.292,7.247);
+    // End both lanes on land, preserving the exact bridge joint. The full
+    // turning envelope of the bus is clear between -85 and +193 world X.
+    const seam=port?left:right;
+    const street=(c,y,z,height,depth,extra=0)=>{
+      const inner=seam-outward*extra;
+      trim(c,(inner+stop)*.5,y,z,Math.abs(stop-inner),height,depth);
+    };
     slab(paving,mid,base+.016,30.52,right-left,.396,18.878);
-    // Separators, brass studs and a colored border inlaid on each walk.
+    slab(paving,outer-outward*1.475,base-.034,30.477,3.486,.475,18.863);
     for(const z of [24.709,36.255]){
-      slab(port?teal:red,mid,pavement+.009,z,right-left,.034,.382);
-      for(let j=0;j<24;j++)draw('batten',cream,left+2.583+(right-left-5.166)*j/23,pavement+.029,z,.483,.033,.483,0,PI/4);
+      street(port?teal:red,pavement+.009,z,.034,.382);
+      for(let j=0;j<24;j++)trim(cream,left+3.92+(right-left-7.84)*j/23,pavement+.029,z,.483,.033,.483,0,PI/4);
     }
-    slab(asphalt,mid,base+.198,30.496,right-left+.336,.176,9.913);
+    street(asphalt,base+.198,30.496,.176,9.913,.168);
     for(const z of [25.594,35.411]){
-      slab(cream,mid,base+.294,z,right-left+.43,.171,.419);
-      slab(cream,mid,base+.302,z+(z<30?.48:-.48),right-left+.589,.044,.085);
+      street(cream,base+.294,z,.171,.419,.215);
+      street(cream,base+.302,z+(z<30?.48:-.48),.044,.085,.2945);
     }
     for(let j=0;j<19;j++){
       const x=left+3.04+j*(right-left-6.08)/18;
-      if(Math.abs(x-center)>3.75)slab(cream,x,base+.301,30.496,3.276,.031,.116);
+      if(Math.abs(x-center)>3.75 && Math.abs(x)<85)trim(cream,x,base+.301,30.496,3.276,.031,.116);
     }
-    for(let j=-5;j<=5;j++)slab(cream,center,base+.304,30.496+j*.732,3.957,.046,.336);
+    for(let j=-5;j<=5;j++)trim(cream,center,base+.304,30.496+j*.732,3.957,.046,.336);
+    terminus();
+    function terminus(){
+      // Different enamel rails and reflectors mark the two ends of the line.
+      const hue=port?teal:pine, cap=port?coral:brass;
+      const x=stop+.343*outward;
+      slab(cream,stop,pavement+.071,30.495,.48,.219,10.226);
+      trim(cream,stop-outward*1.514,pavement+.095,30.496,.316,.056,9.048);
+      for(let j=-2;j<=2;j++){
+        const z=30.496+2.485*j;
+        spot(x,pavement+.042,z,1.752,1.561);
+        bar(hue,x,pavement+.758,z,.465,1.639);
+        bar(cream,x,pavement+1.411,z,.471,.293);
+        bar(cap,x,pavement+1.631,z,.506,.219);
+        if(j<2){
+          for(const y of [.568,1.143])trim(hue,x,pavement+y,z+1.2425,.196,.16,2.512);
+        }
+      }
+      // A low roundel faces the approaching lane. Double-sided enamel
+      // inlays keep the back legible from a side view of the islands.
+      const post=30.496+outward*4.97;
+      bar(hue,x,pavement+2.354,post,.194,2.381);
+      bar(cream,x,pavement+3.329,post,1.946,.287,1.946,0,0,PI/2);
+      bar(red,x,pavement+3.329,post,1.68,.375,1.68,0,0,PI/2);
+      for(const side of [-1,1])trim(cream,x+side*.205,pavement+3.329,post,.081,.328,1.133);
+      // Ends of the stone seawall and inset cap stones beyond the last shop.
+      for(let j=0;j<8;j++){
+        const z=17.507+j*2.935;
+        slab(port?0xe5ccaa:0xe2ba93,outer+outward*.11,base+.159,z,.872,.509,2.899);
+      }
+      const corner=outer+outward*.938;
+      bar(wood,corner,base-2.121,40.872,1.514,7.82);
+      bar(cap,corner,base+1.223,40.872,1.594,.398);
+      bar(sand,corner,base+1.664,40.872,1.558,.417);
+      round(0x82948e,corner-outward*.238,water+.214,41.015,3.625,1.662,3.096);
+      if(port)mount('gull',corner,base+1.872,40.872,.854,-1.37);
+    }
     for(const z of [-9,2.2,14.87,36.47]){
       bar(ink,curb,base+.6,z,.612,1.827);
       bar(brass,curb,base+1.46,z,.77,.244);
@@ -299,11 +357,13 @@ export function bakeShore(out,kit,shadow){
       for(const z of [25.59,35.46]){
         slab(cream,58.5,base+.247,z,27.549,.241,.543);
         slab(red,58.5,base-.358,z,27.001,.926,1.417);
+        // Keep the handrails and brass caps clear of the travel envelope.
+        const outerRail=z<30?25.181:35.818;
         for(let j=-6;j<=6;j++){
           const x=58.5+j*2.137;
-          slab(teal,x,base+.91,z,.452,2.031,.456);
-          if(j%3===0)round(0xf6c55e,x,base+2.116,z,.74);
-          if(j<6)slab(teal,x+1.068,base+1.94,z,2.322,.211,.245);
+          trim(teal,x,base+.91,outerRail,.452,2.031,.456);
+          if(j%3===0)round(0xf6c55e,x,base+2.116,outerRail,.74);
+          if(j<6)trim(teal,x+1.068,base+1.94,outerRail,2.322,.211,.245);
         }
         mount('span',58.5,base-3.419,z);
         for(const s of [-1,1]){
@@ -357,13 +417,13 @@ export function bakeShore(out,kit,shadow){
     for(let j=0;j<14;j++)plank(pier,40.322+j*step,port&&j>=8?12.122:7.78,j);
     for(const side of [-1,1]){
       const x=pier+3.353*side;
-      slab(wood,x,deck-.559,47.958,.51,.593,16.467);
+      trim(wood,x,deck-.559,47.958,.51,.593,16.467);
       for(let j=0;j<4;j++){
         const z=40.749+j*4.774;
         if(!port || j<3)pile(x,z);
         if(j<(port?2:3)){
           slab(rail,x,deck+1.029,z+2.387,.19,.236,4.814);
-          for(const d of [-1,1])slab(oak,x,deck+.532,z+2.387+d*1.006,.128,.136,2.423,d*-.419);
+          for(const d of [-1,1])trim(oak,x,deck+.532,z+2.387+d*1.006,.128,.136,2.423,d*-.419);
         }
       }
       if(port){
@@ -380,10 +440,19 @@ export function bakeShore(out,kit,shadow){
       mount('buoyrack',pier-4.117,deck,51.116,.911,.528);
       mount('gull',pier-5.629,deck+1.753,55.071,.89,1.259);
       mount('gull',pier+3.594,deck,54.691,.776,-.92);
-      mount('dinghy',pier+6.89,water-.18,46.609,.904,-PI/2);
-      // Mooring line from the bow to the end pile.
-      const dx=1.259,dy=deck+1.11-(water+1.039),dz=.031;
-      bar(sand,pier+6.258,deck+1.11-dy/2,49.737,.102,Math.hypot(dx,dy,dz),.102,0,0,Math.atan2(dx,dy));
+      spot(pier-4.117,deck+.023,51.116,3.473,2.345);
+      spot(pier+3.594,deck+.023,54.691,1.572,1.244);
+      const boatX=pier+10.052,boatZ=51.313,heading=-1.957;
+      mount('dinghy',boatX,water-.18,boatZ,.943,heading);
+      // The bow tips toward the last pile. The painter sags a little
+      // before it reaches the cleat so the boat reads at a low angle.
+      const knot=[pier+5.629,deck+.777,55.071];
+      const bow=[boatX+3.128*cos(heading),water+1.132,boatZ-3.128*sin(heading)];
+      const bend=[.5*(knot[0]+bow[0]),.5*(knot[1]+bow[1])-.551,.5*(knot[2]+bow[2])];
+      bar(sand,knot[0],knot[1],knot[2],1.003,.191);
+      link(sand,knot,bend,.106);
+      link(sand,bend,bow,.106);
+      bar(brass,bow[0],bow[1],bow[2],.267,.301);
       planter(center+12.61,38.067,pavement,.912);
       planter(center-23.32,38.123,pavement,.909);
       mount('bench',center+19.158,pavement,38.103,.917,.079);
@@ -402,8 +471,8 @@ export function bakeShore(out,kit,shadow){
     const shops=port?['surf','bakery','florist','inn']:['arcade','records','cinema','books'];
     const row=port?48:-43, direction=port?1:-1;
     const plaza=grass+.109;
-    const plazaMid=row+direction*18.6;
-    slab(port?0xf2d8b2:0xd5ac84,plazaMid,plaza-.136,6.13,52.633,.272,31.197);
+    const plazaMid=port?65.604:-61.6;
+    slab(port?0xf2d8b2:0xd5ac84,plazaMid,plaza-.136,6.13,port?50.632:52.633,.272,31.197);
     for(const [i,id] of shops.entries()){
       const x=row+direction*12.4*i,z=port?[3.81,2.12,1.428,4.247][i]:[4.842,1.341,3.127,5.016][i];
       mount(id,x,plaza,z);
