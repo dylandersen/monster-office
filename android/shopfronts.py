@@ -190,7 +190,13 @@ def shops(k):
         trim(plum, x, 1.924, 7.409, 2.089, .281, .747, rx=.186)
         trim(gold, x-.379, 2.199, 7.485, .075, .405, .087)
         disc(rose, x-.379, 2.433, 7.486, .267, .199)
-        trim(honey, x+.419, 2.018, 7.621, .232, .189, .216)
+        # The two cabinets share the four Neon Quartet keys, in game order.
+        keys = [(0x922950, 0xFF7692), (0xA75D29, 0xFFD84E)] if s < 0 else [
+            (0x256383, 0x67E3CF), (0x633DB7, 0xB8A2FF)]
+        for j, (base, light) in enumerate(keys):
+            u = x+.199+j*.378
+            trim(base, u, 2.033, 7.607, .322, .149, .257, rx=.186)
+            trim(light, u, 2.096, 7.629, .264, .112, .223, rx=.186)
         trim(plum, x, 1.181, 7.263, .517, .499, .169)
         trim(honey, x, 1.246, 7.356, .316, .068, .077)
     side_windows([2.974, 6.484], plum, 0x78C7CC)
@@ -249,6 +255,8 @@ def shops(k):
             u = x+(i-1)*.977
             trim(c, u, 2.179, 7.151, .92, 1.047, .16, rx=-.254)
             disc(pine, u, 2.341, 7.202, .566, .122)
+            disc([peach, honey, chalk, mint, coral, butter][i+(3 if x > 0 else 0)],
+                 u, 2.341, 7.265, .207, .059)
     box(oak, 0, 5.517, 6.687, 10.93, 1.643, 1.636)
     box(pine, 0, 5.511, 7.507, 10.659, 1.513, .239)
     label('RECORDS', butter, 0, 5.541, 7.641, 8.341, 1.031, .149)
@@ -288,13 +296,28 @@ def shops(k):
             trim(cream, s*(4.889-.614*j), 8.983, 6.181, .34, 6.686-.644*j, .394)
         for y in [7.647, 10.712]:
             window(x, y, 1.754, 2.36, navy, 0x5898A7)
-        # Lobby ticket posters: a desert sunset and a distant snow peak.
+        # Two film posters. A moonlit beacon and a mountain sunset.
         trim(honey, 3.637*s, 2.382, 6.189, 2.636, 3.726, .304)
         trim(navy if s < 0 else pink, 3.637*s, 2.382, 6.354, 2.317, 3.406, .171)
         coin(butter if s < 0 else coral, 3.637*s-.202, 2.867, 6.474, 1.258, .145)
-        for j in sides:
-            k.part('pediment', sea if j < 0 else pine, 3.637*s+.412*j, 1.842-.144*j, 6.534+.062*j,
-                   1.431, 1.215-.431*j, .172)
+        x = 3.637*s
+        if s < 0:
+            # North Light, painted in layers on a little relief poster.
+            trim(chalk, x+.213, 2.223, 6.545, .508, 1.362, .233)
+            trim(coral, x+.213, 2.387, 6.666, .523, .301, .094)
+            trim(berry, x+.213, 2.96, 6.566, .723, .174, .201)
+            trim(honey, x+.213, 3.167, 6.566, .417, .296, .192)
+            k.part('pediment', coral, x+.213, 3.451, 6.56, .707, .292, .223)
+            trim(sea, x, 1.587, 6.607, 2.109, .467, .231)
+            for j in sides:
+                trim(foam, x+.405*j, 1.574+j*.062, 6.733, .663, .101, .069)
+        else:
+            for j in sides:
+                k.part('pediment', sea if j < 0 else pine, x+.412*j, 1.842-.144*j, 6.534+.062*j,
+                       1.431, 1.215-.431*j, .172)
+            k.part('pediment', chalk, x-.412, 2.557, 6.578, .458, .515, .106)
+            for u, y, a in [(.625, 3.49, .205), (.805, 3.126, .127)]:
+                trim(cream, x+u, y, 6.449, a, a, .087, rz=pi/4)
         trim(cream, s*3.637, 1.047, 6.465, 1.609, .132, .126)
         door(s*1.045, berry, 0x367989, 1.83, 4.42, paired=True)
     side_windows([3.117, 8.325], berry, 0x579EAF)
@@ -351,6 +374,23 @@ def shops(k):
             trim(pine, s*2.853, 14.352, z, 7.168, .182, .177, rz=-s*.665)
         trim(coffee, x+1.177*s, 12.009, 6.179, .284, .623, .63)
         trim(wood, x, 1.904, 6.145, 3.593, 3.674, .484)
+    # A bookworm tucked into one upstairs window. Two angled covers and
+    # a pair of paws rest on the sill below the glazing bar.
+    x = -2.699
+    for s in sides:
+        k.part('bead', honey, x+.527*s, 9.189, 6.505, .357, .714, .279, rz=-s*.596)
+    k.part('bead', lilac, x, 8.605, 6.511, 1.691, 1.612, .654)
+    k.part('bead', chalk, x, 8.727, 6.785, .922, .919, .283)
+    k.part('rim24', plum, x+.048, 8.652, 6.916, .531, .114, .531, rx=half)
+    disc(chalk, x-.065, 8.757, 6.978, .15, .058)
+    for s in sides:
+        disc(rose, x+s*.535, 8.467, 6.742, .188, .087)
+        trim(chalk, x+s*.414, 7.944, 6.753, .817, .751, .25, rz=.17*s)
+        trim(berry, x+s*.432, 7.872, 6.89, .893, .748, .087, rz=.17*s)
+        trim(coral, x+s*.432, 7.895, 6.941, .799, .644, .055, rz=.17*s)
+        k.part('bead', lilac, x+s*.829, 7.966, 6.944, .316, .392, .295, rz=-.332*s)
+    trim(berry, x, 7.802, 6.901, .149, .675, .102)
+    trim(gold, x, 7.949, 6.978, .172, .172, .067, rz=pi/4)
     door(0, pine, sea, 2.485, 4.277)
     for s in sides:
         x = s*3.24
@@ -419,6 +459,12 @@ def shops(k):
     window(1.954, 2.653, 4.779, 3.466, pine, sea)
     for j in [-1, 1]:
         trim(cream, 1.954+j*.726, 2.629, 6.453, .147, 3.297, .123)
+    # Tiny shoal painted across two panes of the rental window.
+    for x, y, size, c in [(.456, 1.952, .96, peach), (1.977, 2.291, .787, honey)]:
+        disc(c, x, y, 6.413, .571*size, .087)
+        k.part('pediment', c, x+.34*size, y, 6.42, .491*size, .337*size, .084, rz=pi/2)
+        disc(ink, x-.097*size, y+.043*size, 6.461, .111*size, .041)
+        disc(foam, x-.377, y+.363, 6.387, .119, .071)
     for a, w in [(-3.652, 2.934), (3.591, 2.351)]:
         trim(wood, a, .136, 7.073, w, .27, 1.393)
         trim(wood, a, 1.08, 6.519, w, .223, 1.049)
@@ -465,6 +511,8 @@ def shops(k):
         for j in range(3):
             u = x+.924*(j-1)
             oval(sand, u, 1.658, 6.593, .774, 1.288, .424, -.36)
+            for r in sides:
+                trim(chalk, u+.061*r, 1.658+.147*r, 6.798, .442, .089, .097, rz=.261)
             k.part('stud', honey, u, 2.817, 6.593, .876, .468, .846, rx=half)
             trim(cream, u, 2.945, 6.811, .504, .101, .093, rz=.633)
     canopy(0, 4.63, 10.615, coral, 11)
@@ -525,6 +573,12 @@ def shops(k):
                 k.part('stud', leaf if n else jade, u+.229, h-.279, z, .651, .276, 1.155, rx=half, ry=.749)
                 k.part('rosette', [rose, butter, pink, honey][(n+2*j+s)%4], u-.161, h, z+.155, .825, .825, .345)
                 disc(coral, u-.161, h, z+.358, .322, .117)
+    # A bumblebee decal just above the blooms.
+    for dx in [-.115, .108]:
+        k.part('bead', chalk, 4.037+dx, 3.697, 6.499, .233, .352, .156, rz=-dx*4.04)
+    k.part('bead', honey, 4.037, 3.469, 6.534, .754, .504, .257)
+    trim(coffee, 4.133, 3.469, 6.63, .122, .452, .092, rz=-.107)
+    disc(coffee, 3.871, 3.516, 6.654, .116, .057)
     box(pine, 0, 5.991, 6.621, 9.681, 1.868, .821)
     label('BLOOMS', chalk, 0, 6.037, 7.092, 7.544, 1.044, .14)
     for j in range(5):
@@ -562,6 +616,11 @@ def shops(k):
         trim(navy, -2.17, y-.372, 7.568, 5.964, .231, .256)
         for i in range(-4, 5):
             trim(navy, -2.17+i*.672, y-.833, 7.539, .136, .892, .171)
+    # A striped beach towel folded over the top balcony rail.
+    box(coral, -3.571, 11.466, 7.594, 1.606, .266, .474)
+    trim(coral, -3.571, 10.948, 7.799, 1.606, 1.124, .149)
+    for j in range(2):
+        trim(cream, -3.571, 10.569+j*.182, 7.884, 1.599, .093, .067)
     door(-2.072, navy, 0x64A3AA)
     for x in [-4.162, -.003]:
         arch(cream, x, 2.538, 6.21, 1.551, 3.32, .373)
