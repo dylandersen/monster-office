@@ -31,7 +31,16 @@ class Kit:
         self.meshes={}
         self.colors={}
         self.sources={}
+        # Preserve a lightweight campus mesh. The .blend and proof renders use
+        # the dense profiles, which are also supplied to the real-time camera.
+        self.detailed=False
         self.clay()
+        self.distance=self.meshes
+        self.meshes={}
+        self.sources={}
+        self.detailed=True
+        self.clay()
+        self.detail=self.meshes.copy()
     def _put(self,key,obj,shade=True):
         obj.name=key
         mesh=obj.data
@@ -70,22 +79,24 @@ class Kit:
         bpy.ops.object.modifier_apply(modifier=mod.name)
         self._put(name,ob)
     def clay(self):
-        self.bevel('brick',.064,2)
-        self.bevel('plush',.205,3)
-        self.bevel('rod',.063,2,32)
-        self.bevel('rivet',.08,2,12)
-        for name,a,b in [('egg',24,16),('bead',14,9)]:
+        high=self.detailed
+        self.bevel('brick',.064,5 if high else 2)
+        self.bevel('plush',.205,7 if high else 3)
+        self.bevel('rod',.063,5 if high else 2,72 if high else 32)
+        self.bevel('rivet',.08,4 if high else 2,44 if high else 12)
+        for name,a,b in ([('egg',56,36),('bead',36,24)] if high else [('egg',24,16),('bead',14,9)]):
             bpy.ops.mesh.primitive_uv_sphere_add(segments=a,ring_count=b,radius=.5)
             self._put(name,bpy.context.object)
         for name,a in [('ring',.059),('hoop',.026),('wheel',.12)]:
-            bpy.ops.mesh.primitive_torus_add(major_radius=.5-a,minor_radius=a,major_segments=36,minor_segments=8)
+            bpy.ops.mesh.primitive_torus_add(major_radius=.5-a,minor_radius=a,major_segments=80 if high else 36,minor_segments=20 if high else 8)
             self._put(name,bpy.context.object)
         self.lathe('funnel',[(.34,-.5),(.37,-.49),(.49,.43),(.5,.49),(.48,.5)])
         self.lathe('shade',[(.48,-.5),(.5,-.45),(.47,-.39),(.18,.4),(.12,.46),(.04,.5)])
         self.lathe('cone',[(.49,-.5),(.5,-.44),(.06,.46),(.025,.5)])
         self.lathe('finial',[(.37,-.5),(.43,-.46),(.35,-.38),(.49,-.31),(.48,-.24),(.23,-.1),(.17,.28),(.34,.32),(.3,.41),(.1,.5)])
         self.lathe('vase',[(.33,-.5),(.44,-.42),(.497,-.25),(.49,.1),(.39,.26),(.23,.31),(.2,.44),(.26,.47),(.26,.5)])
-    def lathe(self,name,profile,segments=36):
+    def lathe(self,name,profile,segments=36,shade=True):
+        if self.detailed and segments==36:segments=80
         vertices=[(math.cos(i*TAU/segments)*r,math.sin(i*TAU/segments)*r,z) for r,z in profile for i in range(segments)]
         faces=[]
         for j in range(len(profile)-1):
@@ -97,7 +108,7 @@ class Kit:
         faces.append(tuple(range(len(vertices)-segments,len(vertices))))
         m=bpy.data.meshes.new(name)
         m.from_pydata(vertices,[],faces)
-        self._put(name,bpy.data.objects.new(name,m))
+        self._put(name,bpy.data.objects.new(name,m),shade)
     def label(self,text,c,x,y,z,w,h,d=.052,**kwargs):
         key='letters-'+text
         if key not in self.meshes:
@@ -170,7 +181,10 @@ class Kit:
         art.mkdir(exist_ok=True)
         used={p[0] for m in self.models.values() for p in m['parts']}
         path=art/(self.name+'.json')
-        path.write_text(json.dumps(dict(meshes={k:m for k,m in self.meshes.items() if k in used},models=self.models),separators=(',',':'))+'\n')
+        compact={k:self.distance.get(k,m) for k,m in self.meshes.items() if k in used}
+        path.write_text(json.dumps(dict(meshes=compact,models=self.models),separators=(',',':'))+'\n')
+        # Common profiles are stored once, shared by every set and accessory.
+        (art/'closeup.json').write_text(json.dumps(self.detail,separators=(',',':'))+'\n')
         print(path, path.stat().st_size, 'bytes')
         for j,(key,group) in enumerate(self.groups.items()):
             for ob in group.objects:

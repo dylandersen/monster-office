@@ -313,7 +313,7 @@ box(ivory,X+.439,11.848,-.524,.169,.49,.041)
 # Watchman's cottage
 rounded(ivory,3.101,1.861,-.421,4.121,3.54,3.662)
 for side in (-1,1):
-    box(pine,3.11+side*1.194,4.153,-.423,2.983,.31,4.398,rz=-side*.54)
+    box(pine,3.11+side*1.194,4.153,-.423,2.983,.31,4.399+.013*side,rz=-side*.54)
     for j in range(10):box(jade,3.11+side*1.236,4.294,-2.368+j*.43,2.806,.223,.136,rz=-side*.54)
     for j in range(2):
         xx=3.08+side*1.181
@@ -383,7 +383,7 @@ for side in (-1,1):
         rounded(clay,side*2.628,2.726,z,.381,3.176,.443)
         box(butter,side*2.511,2.806,z,.073,2.907,.224)
     rounded(teal,side*1.91,1.825,-.123,1.128,.582,2.639)
-    rounded(jade,side*2.283,2.119,.06,.376,1.324,2.26)
+    rounded(jade,side*2.22,2.119,.014,.376,1.324,2.26)
     for j in (-1,1):coin(honey,side*(2.09+.35*j),.98,1.933,.266)
 # Clear center gate. The sliding glass is articulated by the renderer.
 for i in (-1,1):
