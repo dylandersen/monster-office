@@ -7,8 +7,12 @@ import { extras } from './headquarters-thumbs.js';
 const thumbnails={...original,...extras};
 
 import {levels,restore,floorRoom} from './floors.js';
+import {sound,effect} from './sound.js';
 const $ = id => document.getElementById(id);
 const icons = {
+  time:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+  weather:'M6 16a4 4 0 0 1 0-8A6 6 0 0 1 18 9a3.5 3.5 0 1 1 0 7H6M9 19l-1 2m6-2-1 2',
+  sound:'M3 9h4l6-5v16l-6-5H3ZM17 9q3 3 0 6M20 6q5 6 0 12',
   cheer:'M12 3l3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1z',
   photo:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   chevron:'M6 9l6 6 6-6', check:'M5 12l4 4L19 6',
@@ -97,11 +101,11 @@ function persist(){
   }catch{}
 }
 function switchFloor(index){
-  if(drag || index>=levels.length || index< -1 || (index<0 && !world))return;
+  if(drag || !Number.isInteger(index) || index>=levels.length || index< -1 || (index<0 && !world))return;
   const tower=index<0;
   choose();closeEditor();visits.clear();
   undo.length=redo.length=0;
-  currentFloor=index;
+  currentFloor=index;effect('click');
   document.body.classList.toggle('tower',tower);
   document.body.dataset.floor=index;
   $('space').querySelector('h1').textContent=tower?'Headquarters':index===1?'The loft':levels[index];
@@ -360,6 +364,8 @@ function showInspector(i) {
   inspect = i;
   const {id,state}=plan[i];
   $('portrait').setAttribute('type',id);
+  $('cheer').lastChild.textContent=monsters[id].trick?'Perform':'Cheer';
+  $('cheer').title=monsters[id].description;
   $('who').textContent = monsters[id].name;
   $('where').textContent = seats[i].name;
   for (const el of inspector.querySelectorAll('[data-state]')) el.setAttribute('aria-pressed',String(el.dataset.state===state));
@@ -391,11 +397,23 @@ $('team').onchange=e=>{
   if(editing)switchTab(false);
   fitRoom();
 };
+let weather=0,clock=0;
+function climate(id,label,pressed){
+  world?.climate(weather,clock);
+  $(id).title=label;$(id).setAttribute('aria-label',label);$(id).setAttribute('aria-pressed',String(pressed));
+  message(label);
+}
+$('weather').onclick=()=>{weather=(weather+1)%3;climate('weather',['Clear sky','Rain','Snow'][weather],!!weather)};
+$('time').onclick=()=>{clock=(clock+1)%3;climate('time',['Day and night cycle','Daylight','Night'][clock],!!clock)};
+$('sound').onclick=()=>{
+  const on=$('sound').getAttribute('aria-pressed')!=='true';
+  try{sound(on);climate('sound',on?'Sound on':'Sound off',on)}catch{message('Audio unavailable')}
+};
 $('photo').onclick=()=>world?.photograph(canvas=>{
   const image=document.createElement('canvas');
   image.width=canvas.width;image.height=canvas.height;
   const ctx=image.getContext('2d');
-  ctx.fillStyle='#e6f1e7';ctx.fillRect(0,0,image.width,image.height);ctx.drawImage(canvas,0,0);
+  ctx.fillStyle=Number($('space').style.getPropertyValue('--night'))>.5?'#2f4156':'#e6f1e7';ctx.fillRect(0,0,image.width,image.height);ctx.drawImage(canvas,0,0);
   const a=document.createElement('a');
   a.download='monster-office-'+(levels[currentFloor]??'HQ')+'.png';a.href=image.toDataURL();a.click();
 });
@@ -407,7 +425,7 @@ $('look').onclick=()=>{
   world?.follow(plan[inspect].id);
   const seat=seats[visibleIndex(inspect)];
   choose();
-  world?.focus({...seat,y:seat.y+.54},5);
+  world?.focus({...seat,y:seat.y+.8},5);
 };
 $('labels').onclick=() => $('labels').setAttribute('aria-pressed',String(document.body.classList.toggle('labels')));
 $('save').onclick=()=>{
@@ -902,8 +920,9 @@ async function openRoom() {
     if (illustrated) return;
     world = createWorld($('scene'),project,showIllustrations,setVisit);
     world.pause(paused);
-    world.populate(plan,items);
-    if(query.has('floor'))switchFloor(Number(query.get('floor'))-1);
+    const first=Number(query.get('floor'));
+    if(query.has('floor') && Number.isInteger(first) && first>=0 && first<=levels.length)switchFloor(first-1);
+    else world.populate(plan,items);
     if(query.has('focus'))$('present').click();
     world.resize();
   } catch (error) {

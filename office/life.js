@@ -75,9 +75,9 @@ function traveler(scene,canvas,screen,onVisit) {
     // Compare routes in time so visitors can share an aisle at different times.
     crosses(other) {
       const end=Math.min(other.duration,trip.duration-elapsed);
-      for(let t=0;t<end;t+=.22) {
+      for(let t=0;t<end;t+=.08) {
         const a=sampleTrip(trip,elapsed+t), b=sampleTrip(other,t);
-        if(Math.hypot(a.x-b.x,a.z-b.z)<1.22) return true;
+        if(Math.hypot(a.x-b.x,a.z-b.z)<1.64) return true;
       }
       return false;
     },
@@ -211,11 +211,12 @@ export function officeLife(scene,canvas,screen,onVisit) {
     slot.begin(trip,people);
     turns.set(trip.id,(turns.get(trip.id)??0)+1);
   }
-  function begin(people) {
+  function begin(people,performing) {
     const moving=active();
     const conflicts=trip=>moving.some(slot=>slot.crosses(trip));
     const trips=moving.map(s=>s.trip);
     const busy=new Set(trips.flatMap(t=>[t.index,t.partner]));
+    if(performing)people.forEach((p,i)=>{if(p && performing(i,p))busy.add(i)});
     const targets=new Set(trips.map(t=>t.targetId));
     const available=people.map((p,i)=>p && !p.spot && !busy.has(i)?i:-1).filter(i=>i>=0);
     // Reshuffle every round so a fair rotation never becomes a fixed order.
@@ -255,14 +256,15 @@ export function officeLife(scene,canvas,screen,onVisit) {
     },
     reset(){pool.forEach(s=>s.reset());},
     dispose(){pool.forEach(s=>s.dispose());},
-    tick(dt,people,blocked) {
+    tick(dt,people,blocked,performing) {
       if(!layout) return;
       if(!blocked && dt && active().length<3 && (wait-=dt)<=0) {
-        begin(people);
+        begin(people,performing);
         wait=2.5+Math.random()*3.5;
       }
       for(const slot of pool) slot.tick(blocked?0:dt,blocked);
     },
+    busy(index){return pool.some(s=>s.trip && (s.trip.index===index || s.trip.partner===index))},
     location(index){return pool.find(s=>s.trip && s.trip.index===index)?.point;},
     pose(actor,seat) {
       for(const slot of pool) {

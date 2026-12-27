@@ -6,42 +6,46 @@
   <meta name="theme-color" content="#f9fbf5">
   <title>The office · Monster Office</title>
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="../styles.css?v=hq1798368194">
-  <link rel="stylesheet" href="./office.css?v=hq1798368194">
+  <link rel="stylesheet" href="../styles.css?v=hq1798368687">
+  <link rel="stylesheet" href="./office.css?v=hq1798368687">
   <!-- Pin shared dependencies too. A new entry URL alone still reuses an
        older Studio renderer with an incompatible set of named exports. -->
   <script type="importmap">
   {
     "imports": {
-      "../3d/vendor/stage-runtime.js": "../3d/vendor/stage-runtime.js?v=hq1798368194",
-      "../avatar/index.js": "../avatar/index.js?v=hq1798368194",
-      "../avatar/element.js": "../avatar/element.js?v=hq1798368194",
-      "../avatar/monsters.js": "../avatar/monsters.js?v=hq1798368194",
-      "../avatar/render.js": "../avatar/render.js?v=hq1798368194",
-      "../3d/model-source.js": "../3d/model-source.js?v=hq1798368194",
-      "../3d/motion.js": "../3d/motion.js?v=hq1798368194",
-      "../3d/clay.js": "../3d/clay.js?v=hq1798368194",
-      "./hands.js": "./hands.js?v=hq1798368194",
-      "./hands-data.js": "./hands-data.js?v=hq1798368194",
-      "./fittings.js": "./fittings.js?v=hq1798368194",
-      "./thumbnails.js": "./thumbnails.js?v=hq1798368194",
-      "./headphones.js": "./headphones.js?v=hq1798368194",
-      "./seating.js": "./seating.js?v=hq1798368194",
-      "./picker.js": "./picker.js?v=hq1798368194",
-      "./layout.js": "./layout.js?v=hq1798368194",
-      "./drop.js": "./drop.js?v=hq1798368194",
-      "./routines.js": "./routines.js?v=hq1798368194",
-      "./reactions.js": "./reactions.js?v=hq1798368194",
-      "./props.js": "./props.js?v=hq1798368194",
-      "./props-data.js": "./props-data.js?v=hq1798368194",
-      "./life.js": "./life.js?v=hq1798368194",
-      "./floors.js": "./floors.js?v=hq1798368194",
-      "./headquarters-data.js": "./headquarters-data.js?v=hq1798368194",
-      "./transit.js": "./transit.js?v=hq1798368194",
-      "./theater.js": "./theater.js?v=hq1798368194",
-      "./../3d/acting.js": "./../3d/acting.js?v=hq1798368194",
-      "./world.js": "./world.js?v=hq1798368194",
-      "./furniture.js": "./furniture.js?v=hq1798368194"
+      "../3d/vendor/stage-runtime.js": "../3d/vendor/stage-runtime.js?v=hq1798368687",
+      "../avatar/index.js": "../avatar/index.js?v=hq1798368687",
+      "../avatar/element.js": "../avatar/element.js?v=hq1798368687",
+      "../avatar/monsters.js": "../avatar/monsters.js?v=hq1798368687",
+      "../avatar/render.js": "../avatar/render.js?v=hq1798368687",
+      "../3d/model-source.js": "../3d/model-source.js?v=hq1798368687",
+      "../3d/motion.js": "../3d/motion.js?v=hq1798368687",
+      "../3d/clay.js": "../3d/clay.js?v=hq1798368687",
+      "./hands.js": "./hands.js?v=hq1798368687",
+      "./hands-data.js": "./hands-data.js?v=hq1798368687",
+      "./fittings.js": "./fittings.js?v=hq1798368687",
+      "./thumbnails.js": "./thumbnails.js?v=hq1798368687",
+      "./headphones.js": "./headphones.js?v=hq1798368687",
+      "./seating.js": "./seating.js?v=hq1798368687",
+      "./picker.js": "./picker.js?v=hq1798368687",
+      "./layout.js": "./layout.js?v=hq1798368687",
+      "./drop.js": "./drop.js?v=hq1798368687",
+      "./routines.js": "./routines.js?v=hq1798368687",
+      "./reactions.js": "./reactions.js?v=hq1798368687",
+      "./props.js": "./props.js?v=hq1798368687",
+      "./props-data.js": "./props-data.js?v=hq1798368687",
+      "./life.js": "./life.js?v=hq1798368687",
+      "./floors.js": "./floors.js?v=hq1798368687",
+      "./headquarters-data.js": "./headquarters-data.js?v=hq1798368687",
+      "./transit.js": "./transit.js?v=hq1798368687",
+      "./theater.js": "./theater.js?v=hq1798368687",
+      "./../3d/acting.js": "./../3d/acting.js?v=hq1798368687",
+      "./fixtures.js": "./fixtures.js?v=hq1798368687",
+      "./ensemble.js": "./ensemble.js?v=hq1798368687",
+      "./sound.js": "./sound.js?v=hq1798368687",
+      "./signatures.js": "./signatures.js?v=hq1798368687",
+      "./world.js": "./world.js?v=hq1798368687",
+      "./furniture.js": "./furniture.js?v=hq1798368687"
     }
   }
   </script>
@@ -86,6 +90,11 @@
       </select>
       </div>
       <div id="floors" role="group" aria-label="Choose a floor"></div>
+      <div id="climate" role="group" aria-label="Ambience">
+        <button id="time" data-icon="time" title="Time of day" aria-label="Time of day"></button>
+        <button id="weather" data-icon="weather" title="Weather" aria-label="Weather"></button>
+        <button id="sound" data-icon="sound" title="Sound effects" aria-label="Sound effects" aria-pressed="false"></button>
+      </div>
       <div id="viewport">
         <canvas id="scene" aria-hidden="true"></canvas>
         <div id="objects" role="group" aria-label="Furniture"></div>
@@ -176,7 +185,7 @@
       link.hidden = false;
     }
     const timeout = setTimeout(() => unavailable(new Error('Office scripts timed out')), 12000);
-    import('./office.js?v=hq1798368194').catch(unavailable).finally(() => clearTimeout(timeout));
+    import('./office.js?v=hq1798368687').catch(unavailable).finally(() => clearTimeout(timeout));
   </script>
 </body>
 </html>

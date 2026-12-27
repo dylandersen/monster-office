@@ -155,6 +155,8 @@ export class MonsterStage {
       if (zoom > 0 && !bounds.inline) {
         bounds.inline = new Box3();
         this.#actor.motion.measureInline(() => bounds.inline.expandByObject(model, true));
+        // Allow the shader-driven bend and delayed tips to outrun the rest mesh.
+        bounds.inline.expandByScalar(.084);
       }
       const from = zoom < 1 ? bounds.orbit.box : bounds.inline;
       const to = zoom > 0 ? bounds.inline : from;

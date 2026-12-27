@@ -87,6 +87,15 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
     private var next=9f
     private var queued:Pair<String,Int>?=null
     private var cue=-10f
+    private var performer=""
+    private var nextShow=4f
+    private val clips=mutableMapOf<String,Performance>()
+    private val paint=FloatArray(3)
+    var weather=0
+    var light=0
+    private var night=0f
+    var onEffect:(String)->Unit={}
+    private val gliders=setOf("orbit","ripple","wisp","lumen","cirrus","halo","gale","nimbus","aurora")
     private var dragging:Item?=null
     private var carried:Seat?=null
     private val pitch get()=if(level<0).26f else .57f
@@ -147,9 +156,13 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
             }
         ""","""
             uniform highp sampler2D image,depth;
+            uniform float night;
             in vec2 uv;
             out vec4 frag;
-            void main(){frag=texture(image,uv);gl_FragDepth=texture(depth,uv).r;}
+            void main(){frag=texture(image,uv);gl_FragDepth=texture(depth,uv).r;
+              vec3 dark=vec3(.43,.49,.70)*frag.rgb+vec3(.021,.05,.09);
+              if(frag.r>frag.b*1.55 && frag.r>.86)dark=mix(dark,vec3(1.,.72,.37),.65);
+              frag.rgb=mix(frag.rgb,dark,night);}
         """)
         glUseProgram(copy)
         glUniform1i(glGetUniformLocation(copy,"depth"),1)
@@ -215,26 +228,60 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
         }
         glDisable(GL_BLEND);glDepthMask(true)
     }
-    private fun actor(m:Monster,p:Point,y:Float,angle:Float,scale:Float,walking:Boolean,desk:Boolean){
+    private fun actor(m:Monster,p:Point,y:Float,angle:Float,scale:Float,walking:Boolean,desk:Boolean,state:String="idle"){
         val seed=m.id.hashCode()%83*.37f
         val t=if(reduced)seed else time+seed
-        val glider=m.id in listOf("orbit","ripple","wisp","lumen")
+        val glider=m.id in gliders
         val beat=t*(if(glider)5f else if(m.h>1.4f)10f else 14f)
         val step=if(walking) sin(beat) else 0f
-        val act=if(who==m.id && time-cue in 0f..4f && !reduced) (time-cue)/4f else 0f
-        val wave=sin(act*PI.toFloat())
+        val live=performer==m.id && !walking && time-cue in 0f..5.6f && !reduced
+        val clip=if(live && m.trick.isNotEmpty())clips.getOrPut(m.id){Performance(art.context.assets,m.id)}.frame(time-cue) else null
+        fun offset(i:Int)=clip?.get(i)?:0f
+        val act=if(live && clip==null) ((time-cue)/4f).coerceAtMost(1f) else 0f
+        val wave=if(act==1f)0f else sin(act*PI.toFloat())
+        val rhythm=when(state){
+            "working"->.041f*sin(t*14)
+            "celebrating"->.22f*sin(t*6)
+            "thinking"->-.11f+.08f*cos(t)
+            "listening"->.145f*sin(4*t)
+            "reading"->.07f*sin(t*2)
+            "waiting"->.14f*cos(t*1.2f)
+            else->0f
+        }
         val hop=if(act<.24f)0f else max(0f,sin((act-.24f)*10f))*wave
         val sway=.05f*sin(t*2f)+step*.11f+wave*.18f*sin(act*19f)
         val base=y+hop*.75f+if(walking) (if(glider).4f+step*.15f else .11f+.17f*abs(step)) else 0f
-        glUniform4f(loc("spine"),sway,.025f*cos(t*2f),.13f*sin(t*1.7f)+wave*.42f, .13f*cos(beat*.5f)+sway)
-        glUniform4f(loc("facePose"),m.eye,.021f*sin(t*1.3f),.013f*cos(t*1.43f),.35f*sin(4*t)+wave)
+        glUniform4f(loc("spine"),sway+offset(0)+rhythm,.025f*cos(t*2f)+offset(1)+if(state=="reading").13f else 0f,.13f*sin(t*1.7f)+wave*.42f+offset(2), .13f*cos(beat*.5f)+sway+offset(3))
+        glUniform4f(loc("facePose"),m.eye,.021f*sin(t*1.3f)+offset(4),.013f*cos(t*1.43f)+offset(5),.35f*sin(4*t)+wave+offset(6))
         glUniform4f(loc("proportions"),m.base,m.h,m.w,m.cx)
-        glUniform1f(loc("blink"),if(reduced)1f else (abs((t+60)%4.1f-2f)*11).coerceIn(.055f,1f))
+        glUniform1f(loc("blink"),if(live && m.trick=="flash" && abs(time-cue-2.6f)<.17f).05f else if(reduced)1f else (abs((t+60)%4.1f-2f)*11).coerceIn(.055f,1f))
         setIdentityM(mat,0);translateM(mat,0,p.x,base,p.z);rotateM(mat,0,angle*57.29578f,0f,1f,0f)
-        val stretch=1+.025f*sin(2*t)+hop*.12f-wave*.1f
+        if(clip!=null){
+            translateM(mat,0,clip[7],clip[8],0f)
+            rotateM(mat,0,clip[9]*57.29578f,1f,0f,0f)
+            rotateM(mat,0,clip[10]*57.29578f,0f,0f,1f)
+        }
+        val stretch=(1+.025f*sin(2*t)+hop*.12f-wave*.1f)*(clip?.get(11)?:1f)
         scaleM(mat,0,scale,scale*stretch,scale)
         translateM(mat,0,0f,-m.base,0f)
         draw(m.mesh,white,1)
+        if(clip!=null){
+            val ratio=scale/m.scale
+            for(j in 0 until clip[12].toInt()){
+                val i=13*(j+1)
+                for(c in 0..2)paint[c]=clip[i+c+1]
+                setIdentityM(mat,0);translateM(mat,0,p.x,y,p.z)
+                rotateM(mat,0,angle*57.29578f,0f,1f,0f)
+                scaleM(mat,0,ratio,ratio,ratio)
+                translateM(mat,0,clip[i+4],clip[i+5],clip[i+6])
+                rotateM(mat,0,clip[i+10]*57.29578f,0f,1f,0f)
+                rotateM(mat,0,clip[i+12]*57.29578f,1f,0f,0f)
+                rotateM(mat,0,clip[i+11]*57.29578f,0f,0f,1f)
+                scaleM(mat,0,clip[i+7],clip[i+8],clip[i+9])
+                draw(clip[i].toInt(),paint)
+            }
+            return
+        }
         for(s in -1..1 step 2){
             fun paw(u:Float,v:Float,l:Float,size:Float){
                 part(ball,m.rgb,p.x+cos(angle)*u+sin(angle)*l,v,p.z+cos(angle)*l-sin(angle)*u,size,.245f,.31f)
@@ -266,17 +313,76 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
         if(close){ center=floors[i].seats.first{it.who==id}.at;zoom=5f }
         dirty=true;show()
     }
-    fun cheer(){cue=time;paused=false;show("Confetti jump")}
+    fun cheer(){
+        cue=time;performer=who;paused=false;nextShow=time+9f
+        select(who)
+        onEffect("cheer")
+        show(if(reduced)"Motion reduced in system settings" else art.cast[who]?.line.orEmpty())
+    }
+    fun invite(id:String){
+        if(floors.any{f->f.seats.any{it.who==id}}){select(id);return}
+        val f=floors.getOrNull(level)?:return
+        val s=f.seats.firstOrNull{it.who=="" && it!==ride?.dest}?:run{show("Every seat is taken");return}
+        s.who=id;s.state="idle";art.save();select(id)
+    }
+    fun activity(value:String){
+        floors.getOrNull(level)?.seats?.firstOrNull{it.who==who}?.let{
+            it.state=value;art.save();show(value.replaceFirstChar{c->c.uppercase()})
+        }
+    }
+    fun fixtures(f:Floor,y:Float){
+        for(o in f.items){
+            val t=time+o.id*15.91f
+            fun paint(mesh:Int,c:FloatArray,u:Float,v:Float,w:Float,a:Float,b:Float=a,d:Float=a,turn:Float=0f){
+                setIdentityM(mat,0);translateM(mat,0,o.at.x,y,o.at.z)
+                rotateM(mat,0,o.angle*57.29578f,0f,1f,0f)
+                translateM(mat,0,u,v,w);rotateM(mat,0,turn*57.29578f,0f,1f,0f);scaleM(mat,0,a,b,d);draw(mesh,c)
+            }
+            when(o.type){
+                "printer"->{
+                    val x=.73f*sin(t*2);val z=.73f*cos(t*2)
+                    paint(box,pine,0f,3.78f,z,4.66f,.14f,.16f)
+                    paint(box,brass,x,3.6f,z,1.03f,.86f,.92f)
+                    paint(box,pine,x,2.82f,z,.26f,.87f,.27f)
+                }
+                "cart","patisserie"->for(j in 0..5){
+                    val u=(t*.67f+j/6f)%1
+                    val cafe=o.type=="patisserie"
+                    val w=.12f*sin(u*3.14159f)
+                    paint(ball,white,(if(cafe).23f else .4f)+.08f*sin(6*u+t),(if(cafe)7.76f else 1.93f)+u,if(cafe)-.43f else .52f,w,w*1.6f,w)
+                }
+                "booth"->{
+                    for(s in -1..1 step 2)paint(ball,cream,2f*s+.75f*sin(t*3),2.63f,.75f*cos(t*3),.21f,.05f,.17f)
+                    for(j in 0..8){
+                        val h=.87f+.48f*cos(t*5+j)
+                        paint(box,if(j%2==0)brass else cream,(j-4)*.207f,.45f+h/2,1.6f,.125f,h,.08f)
+                    }
+                }
+                "plumtree"->for(j in 0..5){
+                    val u=(t*.14f+j/6f)%1
+                    paint(ball,cream,2.15f*sin(j*4.2f)+u*sin(6*u+j),.13f+(1-u)*5,2f*cos(j*4.2f)+u,.18f,.086f,.22f,t)
+                }
+                "automaton"->paint(ball,if(sin(t*4)>0)cream else brass,0f,8f,0f,.7f)
+                "lagoon"->for(j in 0..2){
+                    val a=t*.53f+j*2.1f;val x=4.53f*sin(a);val z=2.84f*cos(a)
+                    val turn=atan2(4.53f*cos(a),-2.84f*sin(a))
+                    paint(ball,if(j==2)cream else brass,x,1.11f,z,.45f,.23f,1.12f,turn)
+                    paint(ball,cream,x-.63f*sin(turn),1.14f,z-.63f*cos(turn),.48f,.14f,.36f,turn+sin(t*7)*.45f)
+                }
+                "lamp"->if(night>.1f)paint(ball,cream,0f,2.07f,0f,.54f)
+            }
+        }
+    }
     fun send(end:Int,automatic:Boolean=false){
         if(ride!=null){if(!automatic){queued=who to end;show("Next in line for "+floors[end].name)};return}
         val start=if(automatic) (floors.indices).random() else level
         if(start !in floors.indices)return
         val id=if(automatic)floors[start].seats.filter { it.who!="" && it.who!=who }.randomOrNull()?.who ?:return else who
-        ride=plan(floors,start,end,id)
+        ride=plan(floors,start,end,id,automatic && abs(start-end)==1 && time.toInt()%2==0)
         if(ride==null){ if(!automatic)show("No open route");return }
         departure=time
         if(!automatic){
-            floor(-1);who=id;paused=false
+            floor(-1);who=id;paused=false;onEffect("lift")
             show("Riding to "+floors[end].name)
         }
     }
@@ -315,7 +421,8 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
         carried?.let { from->
             floors[level].seats.minByOrNull{it.at.distance(ground(x,y,it.y))}?.let { to->
                 if(to.at.distance(ground(x,y,to.y))<2.5f){
-                    val id=from.who;from.who=to.who;to.who=id;who=id;show()
+                    val id=from.who;from.who=to.who;to.who=id;who=id
+                    val action=from.state;from.state=to.state;to.state=action;show()
                 }
             }
         }
@@ -335,12 +442,17 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
             if(elapsed>=it.finish){
                 val id=it.seat.who
                 it.arrive();art.save();ride=null
-                if(id==who){select(id);cue=time}else show()
+                if(id==who){select(id);cue=time;performer=id;nextShow=time+9f;onEffect("lift")}else show()
                 next=time+10f
                 queued?.let{(waiting,dest)->queued=null;select(waiting);send(dest)}
             }
         }
         val visible=if(level<0)floors.indices else level..level
+        if(time>nextShow && !edit && !reduced){
+            performer=visible.flatMap{floors[it].seats}.filter{it!==ride?.seat && !art.cast[it.who]?.trick.isNullOrEmpty()}.randomOrNull()?.who.orEmpty()
+            cue=time;nextShow=time+8.3f
+        }
+        night=when(light){1->0f;2->1f;else->(.5f-.69f*cos(time*.038f)).coerceIn(0f,1f)}
         if(dirty){
             val hw=width/pixels*.5f;val hh=height/pixels*.5f
             orthoM(vp,0,-hw,hw,-hh,hh,-150f,150f)
@@ -358,6 +470,7 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
         glBindFramebuffer(GL_FRAMEBUFFER,0)
         glClear(GL_DEPTH_BUFFER_BIT)
         glUseProgram(copy)
+        glUniform1f(glGetUniformLocation(copy,"night"),night)
         for(i in 0..1){
             glActiveTexture(GL_TEXTURE0+i)
             glBindTexture(GL_TEXTURE_2D,textures[i])
@@ -367,12 +480,13 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
         glUseProgram(shader)
         for(i in visible){
             val h=if(level<0)i*rise else 0f
+            fixtures(floors[i],h)
             for(s in floors[i].seats){
                 val m=art.cast[s.who] ?:continue
                 if(s===ride?.seat)continue
-                actor(m,s.at,h+s.y,s.yaw,m.scale*(if(s.meeting).7f else 1f),false,s.desk)
+                actor(m,s.at,h+s.y,s.yaw,m.scale*(if(s.meeting).7f else 1f),false,s.desk,s.state)
             }
-            val gap=ride?.let{if(i==it.start||i==it.end)it.door(elapsed) else 1f}?:1f
+            val gap=1-(ride?.door(i,elapsed)?:0f)
             for(side in -1..1 step 2)part(box,brass,35.4f+side*(2.05f-gap),h+2.1f,12f,2f,4.2f,.09f)
         }
         ride?.let {
@@ -381,8 +495,18 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
                 val m=art.cast.getValue(it.seat.who)
                 val p=it.point(elapsed);val q=it.point(elapsed+.03f)
                 val y=if(level<0)l*rise else 0f
-                if(elapsed in it.up..it.down)part(box,brass,35.4f,y,10f,4f,.1f,4f)
-                actor(m,p,y+it.height(elapsed),atan2(q.x-p.x,q.z-p.z),m.scale,elapsed !in it.up..it.down,false)
+                if(!it.stairs && elapsed in it.up..it.down)part(box,brass,35.4f,y,10f,4f,.1f,4f)
+                actor(m,p,y+it.height(elapsed),atan2(q.x-p.x,q.z-p.z),m.scale,it.stairs || elapsed !in it.up..it.down,false)
+            }
+        }
+        if(weather>0){
+            val ceiling=if(level<0)floors.size*rise else 12f
+            val rain=weather==1
+            for(j in 0..89){
+                val y=ceiling-(j*17.2f+time*(if(rain)12 else 2))%ceiling
+                val x=-24+(j*29.19f)%63+.63f*sin(time+j)
+                val r=if(rain).047f else .15f
+                part(ball,white,x,y,if(level==4)-13+(j*8.35f)%27 else if(j%3==0)17f else -16f,r,if(rain).64f else r,r)
             }
         }
     }

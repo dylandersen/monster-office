@@ -7,13 +7,13 @@ import kotlin.math.*
 fun JSONArray.n(i:Int)=getDouble(i).toFloat()
 fun JSONObject.n(key:String)=getDouble(key).toFloat()
 fun <T> JSONArray.mapObjects(fn:(JSONObject)->T)=List(length()){fn(getJSONObject(it))}
-data class Monster(val id:String,val name:String,val line:String,val mesh:Int,val scale:Float,
+data class Monster(val id:String,val name:String,val line:String,val trick:String,val mesh:Int,val scale:Float,
                    val base:Float,val h:Float,val w:Float,val cx:Float,val eye:Float,val rgb:FloatArray)
 class Art(val context:Context){
     fun json(name:String)=JSONObject(context.assets.open(name).bufferedReader().use { it.readText() })
     val data=json("office.json")
     val cast=data.getJSONArray("cast").mapObjects { j->
-        Monster(j.getString("id"),j.getString("name"),j.getString("description"),j.getInt("mesh"),
+        Monster(j.getString("id"),j.getString("name"),j.getString("description"),j.optString("trick"),j.getInt("mesh"),
             j.n("scale"),j.n("base"),j.n("h"),j.n("w"),j.n("cx"),j.n("eye"),FloatArray(3){ j.getJSONArray("rgb").n(it) })
     }.associateBy { it.id }
     private val prefs=context.getSharedPreferences("rooms",Context.MODE_PRIVATE)
@@ -28,14 +28,15 @@ class Art(val context:Context){
         var i=0
         Floor(name,items,j.getJSONArray("seats").mapObjects { s->
             Seat(items.first{it.id==s.getInt("owner")},Point(s.n("x"),s.n("z")),s.n("y"),s.n("yaw"),
-                s.optBoolean("meeting"),prefs.getString("$name-seat-"+i++,s.optString("id")).orEmpty(),s.optBoolean("desk"))
+                s.optBoolean("meeting"),prefs.getString("$name-seat-"+i++,s.optString("id")).orEmpty(),s.optBoolean("desk"),
+                prefs.getString("$name-state-"+(i-1),s.optString("state","idle"))?:"idle")
         })
     }
     fun save(){
         val e=prefs.edit()
         for(f in floors){
             f.items.forEach { e.putFloat("${f.name}-${it.id}-x",it.at.x).putFloat("${f.name}-${it.id}-z",it.at.z) }
-            f.seats.forEachIndexed { i,s-> e.putString("${f.name}-seat-$i",s.who) }
+            f.seats.forEachIndexed { i,s-> e.putString("${f.name}-seat-$i",s.who).putString("${f.name}-state-$i",s.state) }
         }
         e.apply()
     }

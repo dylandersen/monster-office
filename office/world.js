@@ -13,6 +13,9 @@ import { seatsFor, floorScale } from './layout.js';
 import {theater} from './theater.js';
 import {journey,tripPose} from './transit.js';
 import {levels,pitch as floorHeight} from './floors.js';
+import {fixtures} from './fixtures.js';
+import {ensemble} from './ensemble.js';
+import {effect} from './sound.js';
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 
 const home = { yaw: .44, pitch: .61, zoom: 1, x: 0, y: 0 };
@@ -49,19 +52,25 @@ function backdrop(renderer, scene, camera, pickup) {
     minFilter: NearestFilter, magFilter: NearestFilter,
   });
   const layer = new Mesh(new PlaneGeometry(2,2), new ShaderMaterial({
-    uniforms: { photo: {value: target.texture}, depthMap: {value: target.depthTexture} },
+    uniforms: { dusk:{value:0},photo: {value: target.texture}, depthMap: {value: target.depthTexture} },
     vertexShader: `
       varying vec2 coord;
       void main() { coord = uv; gl_Position = vec4(position.xy, 0., 1.); }
     `,
     fragmentShader: `
       varying vec2 coord;
+      uniform float dusk;
       uniform sampler2D photo;
       uniform highp sampler2D depthMap;
       void main() {
         gl_FragDepth = texture2D(depthMap, coord).x;
         gl_FragColor = texture2D(photo, coord);
         gl_FragColor.rgb /= max(gl_FragColor.a, .001);
+        vec3 rgb=gl_FragColor.rgb;
+        float warm=smoothstep(.52,.93,rgb.r)*smoothstep(.04,.3,rgb.r-rgb.b);
+        vec3 night=rgb*vec3(.34,.38,.60)+vec3(.018,.019,.051);
+        night+=vec3(.55,.28,.08)*warm;
+        gl_FragColor.rgb=mix(rgb,night,dusk);
         #include <colorspace_fragment>
         gl_FragColor.rgb *= gl_FragColor.a;
       }
@@ -82,6 +91,7 @@ function backdrop(renderer, scene, camera, pickup) {
   }
   return {
     capture,
+    light(night){layer.material.uniforms.dusk.value=night},
     pick(ray) {
       // Instanced meshes keep the original furniture ID on each occurrence.
       // Ignore transparent contact shadows and the fixed architectural shell.
@@ -133,7 +143,9 @@ export function createWorld(canvas, onProject, onError, onVisit) {
   let plan = [], seats = [], points = [], items, unit=1, halfSize=1;
   const loaded = new Map();
   const show=theater(scene);
-  let floor=1,building,trip,rideTime=0,cycle=0,follow,photo,partyId,partyTime=0;
+  const cast=ensemble(show);
+  let floor=1,building,trip,rideTime=0,cycle=0,follow,photo,lastPhase;
+  let weather=0,clock=0,props=[],lastNight=-1;
   const hands=createHands(scene);
   const life=officeLife(scene,canvas,screen,onVisit);
 
@@ -250,6 +262,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       const index=plan.findIndex((p,i)=>p && key(p,i)===token);
       if (index<0 || disposed) return actor.dispose();
       fitActor(actor,id);
+      actor.level=building?Math.floor(seats[index].y/floorHeight):floor;
       actor.small=small;
       place(actor,index,plan[index].state);
       actor.update(paused?0:.32+index*.63);
@@ -267,10 +280,13 @@ export function createWorld(canvas, onProject, onError, onVisit) {
     if(!building)life.populate(layout,next,plan);
     if (items!==layout || plan.some(p=>p?.spot) || next.some(p=>p?.spot)) {
       items=layout;
+      cast.reset();
+      props=building?building.flatMap((r,i)=>fixtures(r.items,i*floorHeight)):fixtures(items);
       seats=building?building.flatMap((r,i)=>seatsFor(r.items,r.people).map(s=>({...s,y:s.y+i*floorHeight}))):seatsFor(items,next);
       rebuild=true;
       cameraChanged=true;
     }
+    if(plan!==next)cast.reset();
     plan=next;
     for (const [id,actor] of crew) {
       if (!plan.some((p,i)=>p && key(p,i)===id)) {
@@ -358,7 +374,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
   }
 
   function setFloor(index,rooms){
-    life.reset();trip=null;rideTime=0;follow=null;partyId=null;
+    life.reset();trip=null;rideTime=0;follow=null;cast.reset();
     building=index<0?rooms:null;floor=index;items=null;
     Object.assign(view,home,building?{pitch:.225,yaw:.19}:null);
     const next=building?{items:[],people:rooms.flatMap(r=>r.people)}:rooms[index];
@@ -389,12 +405,32 @@ export function createWorld(canvas, onProject, onError, onVisit) {
     lastTime = now;
     elapsed += dt;
     if (cameraChanged) updateCamera();
-    if(!building)life.tick(dt,plan,carried);
-    if(trip && (rideTime+=dt)>trip.duration){trip=null;startRide()}
+    if(!building)life.tick(dt,plan,carried,cast.reserved);
+    if(trip && (rideTime+=dt)>trip.duration){trip=null;cast.reset();startRide()}
     const passenger=trip && tripPose(trip,rideTime);
     show.begin();
     show.lift(building?.length??1,passenger,elapsed);
-    if(partyId && (partyTime+=dt)>4.6)partyId=null;
+    if(passenger?.kind==='ride' && lastPhase!=='ride')effect('lift');
+    lastPhase=passenger?.kind;
+    const night=clock===0?clamp(.5-.69*Math.cos(elapsed*.038),0,1):clock===2?1:0;
+    room.light(night);
+    if(Math.abs(lastNight-night)>.015){
+      canvas.closest('#space')?.style.setProperty('--night',night.toFixed(2));
+      lastNight=night;
+      canvas.closest("#space")?.toggleAttribute("data-dark",night>.52);
+    }
+    for(const draw of props)draw(show,elapsed,night,carried?.obj?.id);
+    if(weather){
+      const height=building?floorHeight*levels.length:11;
+      for(let i=0;i<(building?118:60);i++){
+        const rain=weather===1;
+        const y=height-((i*17.2+elapsed*(rain?12:2))%height);
+        const x=-25+(i*29.19)%64+.64*Math.sin(i+elapsed*1.7);
+        const z=(!building && floor===4)?-14+(i*8.35)%28:i%3===0?17:-16;
+        show.ball(rain?0x91bfce:0xfff9ed,x,y,z,rain?.048:.14,rain?.62:.14,rain?.048:.14);
+      }
+    }
+    if(!carried)cast.tick(dt,crew,a=>a.index===trip?.actor||life.busy(a.index),floor);
     hands.begin();
     if(carried)movingHands.begin();
     for (const actor of crew.values()) {
@@ -420,14 +456,14 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       if(!lifted && !building) life.animate(actor);
       if(!lifted && (seat.walking || (!building && moving && !seat.atStop && !seat.falling && seat.y<.19))) show.walk(actor,seat,elapsed);
       if(visitor && seat.kind==='visit')show.party(actor,seat.phase);
-      else if(!building && partyId===actor.id)show.party(actor,partyTime);
+      const performing=!moving && !lifted && !rider && !life.busy(actor.index) && cast.act(actor);
       if(follow===actor.id && moving && dt){
         const [px,py]=screen(seat.x,seat.y+.81,seat.z);
         if(Math.hypot(px-width/2,py-height/2)>3) {
           view.x+=(px-width/2)/unit*.32;view.y-=(py-height/2)/unit*.32;aim();
         }
       }
-      if(partyId!==actor.id && (seat.desk || seat.grips)) (rider?movingHands:hands).add(actor,seat,elapsed+actor.index*.74);
+      if(!performing && (seat.desk || seat.grips)) (rider?movingHands:hands).add(actor,seat,elapsed+actor.index*.74);
     }
     hands.end();show.end();
     renderer.render(scene,camera);
@@ -441,13 +477,14 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       renderer.autoClear=true;
     }
     dirty = false;
-    if (!paused && (crew.size||building)) schedule();
+    if (!paused && (crew.size||building||props.length||weather||!clock)) schedule();
   }
 
   return {
     populate, grab, moveTo, release,setFloor,
     photograph(fn){photo=fn;invalidate()},
-    celebrate(id){partyId=id;partyTime=0;invalidate()},
+    celebrate(id){life.reset();cast.cue(id);effect('cheer');invalidate()},
+    climate(sky,mode){weather=sky;clock=mode;invalidate()},
     follow(id){follow=id},
     floorAt(x,y){
       const centers=levels.map((_,i)=>screen(6,i*floorHeight+1,0)[1]);

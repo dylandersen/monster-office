@@ -4,6 +4,7 @@ import {OrthographicCamera} from "../3d/vendor/stage-runtime.js";
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {GLTFLoader,Scene,Matrix4,Vector3,Color,SphereGeometry,RoundedBoxGeometry} from '../3d/vendor/stage-runtime.js';
 import {createActor} from '../3d/clay.js';
+import {signature,duration} from '../office/signatures.js';
 import {acting} from '../3d/acting.js';
 import {fitActor} from '../office/seating.js';
 import {monsterList} from '../avatar/monsters.js';
@@ -33,8 +34,26 @@ function geometry(g) {
   return id;
 }
 const ball=geometry(new SphereGeometry(.5,16,12)),box=geometry(new RoundedBoxGeometry(1,1,1,2,.14));
+// Sample the authored movement and prop tracks in the performer's local space.
+// Kotlin plays these fixed-size transform records from a little-endian buffer.
+function choreography(id){
+  const records=[];
+  for(let i=0;i<=Math.ceil(duration*30);i++){
+    const model={position:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0},scale:{x:1,y:1}};
+    const a={id,model,scale:1,spine:new Float32Array(4),facePose:new Float32Array(4)};
+    const figures=[];
+    const prop=mesh=>(ink,x,y,z,w,h=w,d=w,turn=0,roll=0,tilt=0)=>{
+      if(w>0 && h>0 && d>0)figures.push(mesh,...new Color(ink).toArray(),x,y,z,w,h,d,turn,roll,tilt);
+    };
+    signature({ball:prop(ball),box:prop(box)},a,i/30);
+    records.push(...a.spine,...a.facePose.slice(1),model.position.x,model.position.y,model.rotation.x,model.rotation.z,model.scale.y,figures.length/13,...figures);
+  }
+  if(!records.every(Number.isFinite))throw Error("Invalid animation for "+id);
+  writeFileSync(out+id+'.act',Buffer.from(Float32Array.from(records).buffer));
+}
 const cast=[];
-for(const {id,name,description,colors,face} of monsterList) {
+for(const {id,name,description,colors,face,trick} of monsterList) {
+  if(trick)choreography(id);
   const a=await createActor(id,false);
   fitActor(a,id);
   const g=a.body.geometry;
@@ -43,7 +62,7 @@ for(const {id,name,description,colors,face} of monsterList) {
   const render=new SoftwareRenderer({getContext:()=>({canvas:{},createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:img=>writeFileSync(out+id+".rgba",img.data)})});
   const camera=new OrthographicCamera(-1.04,1.04,1.04,-1.04,.1,10); camera.position.set(0,(b.min.y+b.max.y)*a.scale/2,4);
   render.setPixelRatio(1);render.setSize(168,168);render.render(a.model,camera);
-  cast.push({id,name,description,mesh:geometry(g),scale:a.scale,base:b.min.y,h:s.y,w:s.x/2,eye:(95.3-face[1])*.02,cx:(face[0]-50)*.02,rgb:new Color(colors[1]).toArray()});
+  cast.push({id,name,description,trick,mesh:geometry(g),scale:a.scale,base:b.min.y,h:s.y,w:s.x/2,eye:(95.3-face[1])*.02,cx:(face[0]-50)*.02,rgb:new Color(colors[1]).toArray()});
 }
 const floors=levels.map((name,index)=>{
   const room=floorRoom(index), scene=new Scene(), groups=new Map();

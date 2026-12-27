@@ -2,6 +2,18 @@ package office.monster
 
 import android.animation.ValueAnimator
 import android.graphics.Bitmap
+import android.content.ContentValues
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.view.PixelCopy
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.widget.Toast
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import android.opengl.GLSurfaceView
 import android.os.Bundle
 import android.view.MotionEvent
@@ -37,6 +49,36 @@ class MainActivity:ComponentActivity() {
         secondaryContainer=Color(0xffe1ead8),onSecondaryContainer=Color(0xff284438),
         tertiaryContainer=Color(0xffffdbbd),onTertiaryContainer=Color(0xff633009),
         surface=Color(0xfffffbef),surfaceContainer=Color(0xfff4f1e5),onSurface=Color(0xff203b31))
+    private val tones=lazy{ToneGenerator(AudioManager.STREAM_MUSIC,28)}
+    private var sound by mutableStateOf(false)
+    private fun photo(){
+        if(view.width<=0 || view.height<=0)return
+        val image=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+        fun result(ok:Boolean)=runOnUiThread{
+            Toast.makeText(this,if(ok)"Saved to Pictures / Monster Office" else "Couldn’t save this photo",Toast.LENGTH_SHORT).show()
+        }
+        PixelCopy.request(view,image,{status->
+            if(status!=PixelCopy.SUCCESS){result(false);return@request}
+            Thread {
+                val collection=MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                val info=ContentValues().apply{
+                    put(MediaStore.Images.Media.MIME_TYPE,"image/png")
+                    put(MediaStore.Images.Media.DISPLAY_NAME,"Monster-Office-${System.currentTimeMillis()}.png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/Monster Office")
+                    put(MediaStore.Images.Media.IS_PENDING,1)
+                }
+                result(runCatching{
+                    val uri=checkNotNull(contentResolver.insert(collection,info))
+                    try{
+                        contentResolver.openOutputStream(uri).use { check(image.compress(Bitmap.CompressFormat.PNG,100,checkNotNull(it))) }
+                        info.clear();info.put(MediaStore.Images.Media.IS_PENDING,0)
+                        contentResolver.update(uri,info,null,null)>0
+                    }catch(e:Exception){contentResolver.delete(uri,null,null);false}
+                }.getOrDefault(false))
+                image.recycle()
+            }.start()
+        },Handler(Looper.getMainLooper()))
+    }
     private var selected by mutableStateOf("moss")
     private var level by mutableIntStateOf(1)
     private var note by mutableStateOf("")
@@ -51,6 +93,9 @@ class MainActivity:ComponentActivity() {
         selected=art.floors[1].seats.firstOrNull{it.who!=""}?.who.orEmpty()
         stage=Stage(art){who,index,message->runOnUiThread{selected=who;level=index;note=message;revision++}}
         stage.who=selected
+        stage.onEffect={event->runOnUiThread{
+            if(sound)tones.value.startTone(if(event=="lift")ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_ACK,140)
+        }}
         stage.reduced=!ValueAnimator.areAnimatorsEnabled()
         view=GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
@@ -91,6 +136,11 @@ class MainActivity:ComponentActivity() {
                 val hinge=info?.displayFeatures?.filterIsInstance<FoldingFeature>()?.firstOrNull{it.isSeparating}
                 Surface(Modifier.fillMaxSize()) {
                     BoxWithConstraints(Modifier.safeDrawingPadding()){
+                        var menu by remember{mutableStateOf(false)}
+                        var casting by remember{mutableStateOf(false)}
+                        var activities by remember{mutableStateOf(false)}
+                        var sky by remember{mutableIntStateOf(0)}
+                        var clock by remember{mutableIntStateOf(0)}
                         val book=hinge?.orientation==FoldingFeature.Orientation.VERTICAL
                         val table=hinge?.orientation==FoldingFeature.Orientation.HORIZONTAL
                         val wide=book || (!table && (maxWidth>=840.dp || maxHeight<480.dp))
@@ -101,39 +151,56 @@ class MainActivity:ComponentActivity() {
                             table->Modifier.fillMaxWidth().height(foldHeight).align(Alignment.BottomCenter)
                             else->Modifier.fillMaxWidth().heightIn(max=maxHeight*.44f).align(Alignment.BottomCenter)
                         }
-                        val pad=if(wide)24.dp else 16.dp
+                        val pad=if(wide)18.dp else 12.dp
                         var panelHeight by remember { mutableStateOf(0.dp) }
                         val density=androidx.compose.ui.platform.LocalDensity.current
                         Column(Modifier.fillMaxSize().padding(end=if(wide)size+24.dp else 0.dp,
                             bottom=if(wide)0.dp else if(table)foldHeight+24.dp else panelHeight)){
                             Row(Modifier.fillMaxWidth().padding(horizontal=pad,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-                                Text("Monster Office",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Black,modifier=Modifier.weight(1f))
+                                Text(if(this@BoxWithConstraints.maxWidth<480.dp)"Office" else "Monster Office",
+                                    style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Black,modifier=Modifier.weight(1f))
                                 TextButton(onClick={play{floor(-1)}}){Text("All floors")}
-                                FilledTonalButton(onClick={paused=!paused;val p=paused;play{this.paused=p}}){Text(if(paused)"Play" else "Pause")}
+                                FilledTonalButton(onClick={paused=!paused;val p=paused;play{this.paused=p}},contentPadding=PaddingValues(horizontal=14.dp)){Text(if(paused)"Play" else "Pause")}
+                                Box {
+                                    TextButton(onClick={menu=true}){Text("More")}
+                                    DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                                        DropdownMenuItem(text={Text("Save photo")},onClick={menu=false;photo()})
+                                        DropdownMenuItem(text={Text("Light · "+listOf("Day cycle","Day","Night")[clock])},onClick={clock=(clock+1)%3;val v=clock;play{light=v}})
+                                        DropdownMenuItem(text={Text("Weather · "+listOf("Clear","Rain","Snow")[sky])},onClick={sky=(sky+1)%3;val v=sky;play{weather=v}})
+                                        DropdownMenuItem(text={Text(if(sound)"Sound on" else "Sound off")},onClick={sound=!sound;if(sound)tones.value.startTone(ToneGenerator.TONE_PROP_BEEP,80)})
+                                    }
+                                }
                             }
                             AndroidView({view},Modifier.fillMaxSize())
                         }
                         val measure=Modifier.onSizeChanged { panelHeight=with(density){it.height.toDp()} }
                         Column(pane.then(measure).verticalScroll(rememberScrollState()).padding(horizontal=pad,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                             if(wide) Text("Headquarters",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-                            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                            FlowRow(horizontalArrangement=Arrangement.spacedBy(3.dp)){
                                 art.floors.forEachIndexed { i,f->
-                                    if(level==i)Button(onClick={play{floor(i)}}){Text(f.name)}
-                                    else FilledTonalButton(onClick={play{floor(i)}}){Text(f.name)}
+                                    val chosen=level==i
+                                    val fill by animateColorAsState(if(chosen)color.primary else color.secondaryContainer)
+                                    val radius by animateDpAsState(if(chosen)24.dp else 11.dp)
+                                    Button(onClick={play{floor(i)}},shape=RoundedCornerShape(radius),
+                                        modifier=Modifier.semantics { this.selected=chosen },
+                                        contentPadding=PaddingValues(horizontal=7.dp),
+                                        colors=ButtonDefaults.buttonColors(containerColor=fill,contentColor=if(chosen)color.onPrimary else color.onSecondaryContainer)){Text(f.name)}
                                 }
                             }
                             val team=remember(level,revision){art.floors.flatMapIndexed { i,f-> if(i==level||level<0)f.seats.mapNotNull{art.cast[it.who]} else emptyList() }}
-                            @Composable fun tile(m:Monster){
+                            @Composable fun tile(m:Monster,invite:Boolean=false){
                                     val bitmap=remember(m.id){
                                         Bitmap.createBitmap(168,168,Bitmap.Config.ARGB_8888).apply{
                                             copyPixelsFromBuffer(ByteBuffer.wrap(assets.open(m.id+".rgba").use{it.readBytes()}))
                                         }.asImageBitmap()
                                     }
-                                    Image(bitmap,m.name,Modifier.size(if(wide)61.dp else 52.dp)
-                                        .background(if(selected==m.id)color.primaryContainer else color.surfaceContainer,RoundedCornerShape(if(selected==m.id)20.dp else 32.dp))
-                                        .clickable{play{select(m.id)}}.padding(4.dp))
+                                    val round by animateDpAsState(if(selected==m.id)16.dp else 32.dp)
+                                    Image(bitmap,m.name,Modifier.size(if(wide)59.dp else 52.dp)
+                                        .clip(RoundedCornerShape(round))
+                                        .background(if(selected==m.id)color.primaryContainer else color.surfaceContainer)
+                                        .clickable{if(invite){casting=false;play{invite(m.id)}}else play{select(m.id)}}.padding(4.dp))
                             }
-                            if(wide && this@BoxWithConstraints.maxHeight>=480.dp){
+                            if(wide && this@BoxWithConstraints.maxHeight>=480.dp && level>=0){
                                 FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                                     team.forEach { tile(it) }
                                 }
@@ -141,16 +208,39 @@ class MainActivity:ComponentActivity() {
                                 items(team,key={it.id}){tile(it)}
                             }
                             val m=art.cast[selected]
-                            Text(if(editing)"Move furniture" else m?.name?:"Choose a teammate",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                            Row(verticalAlignment=Alignment.CenterVertically){
+                                Text(if(editing)"Move furniture" else m?.name?:"Choose a teammate",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+                                if(level>=0 && !editing){
+                                    Box{
+                                        if(m!=null)TextButton(onClick={activities=true}){Text("Activity")}
+                                        DropdownMenu(expanded=activities,onDismissRequest={activities=false}){
+                                            for(state in listOf("idle","listening","thinking","working","reading","waiting","celebrating")){
+                                                DropdownMenuItem(text={Text(state.replaceFirstChar{it.uppercase()})},onClick={activities=false;play{activity(state)}})
+                                            }
+                                        }
+                                    }
+                                    FilledTonalButton(onClick={casting=true},contentPadding=PaddingValues(horizontal=12.dp)){Text("Invite")}
+                                }
+                            }
+                            if(casting) AlertDialog(onDismissRequest={casting=false},confirmButton={TextButton(onClick={casting=false}){Text("Done")}},
+                                title={Text("Meet the team")},text={
+                                    Column(Modifier.verticalScroll(rememberScrollState())){
+                                        Text("Choose someone to invite or visit at their seat.",style=MaterialTheme.typography.bodyMedium)
+                                        for((i,group) in art.cast.values.chunked(10).withIndex()){
+                                            Text(listOf("Garden","Sky","Friends","Weather","Workshop","Woodland")[i],fontWeight=FontWeight.Bold,modifier=Modifier.padding(vertical=10.dp))
+                                            FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){ group.forEach{tile(it,true)} }
+                                        }
+                                    }
+                                })
                             Text(when{editing->"Drag a piece or move a monster to another seat."
                                 note!=""->note
                                 else->m?.line?:"Tap a floor to visit."},style=MaterialTheme.typography.bodyMedium)
                             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                Button(enabled=m!=null && !editing,onClick={paused=false;play{cheer()}}){Text("Cheer")}
+                                Button(enabled=m!=null && !editing,onClick={paused=false;play{cheer()}},contentPadding=PaddingValues(horizontal=14.dp)){Text(if(m?.trick.isNullOrEmpty())"Cheer" else "Perform")}
                                 FilledTonalButton(enabled=m!=null && level>=0 && !editing,onClick={
                                     val dest=(level+1)%art.floors.size;paused=false;play{send(dest)}
                                 }){Text("Elevator")}
-                                TextButton(onClick={editing=!editing;val e=editing;play{edit=e}}){Text(if(editing)"Done" else "Edit")}
+                                TextButton(enabled=level>=0,onClick={editing=!editing;val e=editing;play{edit=e}}){Text(if(editing)"Done" else "Edit")}
                             }
                             if(wide)Text("Pinch to zoom. Tap a teammate for a close-up.",style=MaterialTheme.typography.bodyMedium)
                         }
@@ -159,6 +249,7 @@ class MainActivity:ComponentActivity() {
             }
         }
     }
+    override fun onDestroy(){if(tones.isInitialized())tones.value.release();super.onDestroy()}
     override fun onPause(){view.onPause();super.onPause()}
     override fun onResume(){super.onResume();view.onResume()}
 }
