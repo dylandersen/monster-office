@@ -38,7 +38,7 @@ class Desk(
     var receipt by mutableStateOf<Receipt?>(null)
         private set
     var replacement by mutableStateOf<Job?>(null)
-    var toast by mutableStateOf(if(art.recovered)"Recovered a safe office layout." else if(journal.recovery)"Recovered your last safe save." else "")
+    var toast by mutableStateOf(if(art.recovered)"Recovered a safe office layout." else if(art.adjusted>0)"Kept your rooms and adjusted ${art.adjusted} overlapping pieces." else if(journal.recovery)"Recovered your last safe save." else "")
     var level by mutableIntStateOf(1)
     var selected by mutableStateOf(art.floors[1].seats.firstOrNull{it.who.isNotEmpty()}?.who.orEmpty())
     var note by mutableStateOf("")

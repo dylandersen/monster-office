@@ -21,15 +21,23 @@ class Art(val context:Context){
     val catalog=Rooms(json("catalog.json"),data)
     val originals=catalog.defaults()
     var recovered=false
+    var adjusted=0
+        private set
     val floors:MutableList<Floor> = load().toMutableList()
 
     private fun load():List<Floor>{
         for(key in listOf("campus","previousCampus")){
             val raw=prefs.getString(key,null)?:continue
-            runCatching{catalog.decode(raw,originals)}.getOrNull()?.let{return it}
+            runCatching{catalog.decode(raw,originals)}.onFailure{
+                android.util.Log.w("RoomLedger","Unreadable $key at ${it.stackTrace.firstOrNull()}")
+            }.getOrNull()?.let{return it}
             recovered=true
         }
-        val legacy=runCatching{catalog.legacy(prefs.all)}.getOrElse{
+        val legacy=runCatching{catalog.legacy(prefs.all){name,n->
+            adjusted+=n
+            android.util.Log.i("RoomLedger","Repaired $n old placements in $name")
+        }}.getOrElse{
+            android.util.Log.w("RoomLedger","Legacy import rejected at ${it.stackTrace.firstOrNull()}")
             recovered=true;originals.map{f->f.snapshot()}
         }
         if(!recovered)prefs.edit{putString("campus",catalog.encode(legacy))}

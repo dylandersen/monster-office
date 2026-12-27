@@ -237,7 +237,7 @@ class Rooms(data:JSONObject,scene:JSONObject){
         rooms.take(if(web)5 else count).forEach{floors.put(write(it,web))}
         return JSONObject().put("version",if(web)6 else 7).put("rooms",floors).toString()
     }
-    fun legacy(old:Map<String,*>):List<Floor>{
+    fun legacy(old:Map<String,*>,adjusted:(String,Int)->Unit={_,_->}):List<Floor>{
         val base=defaults()
         val used=HashSet<String>()
         for(f in base){
@@ -250,7 +250,24 @@ class Rooms(data:JSONObject,scene:JSONObject){
             }
             // Older builds used an axis-aligned fit test, so validate only
             // after applying the entire layout, including swaps.
-            require(f.items.all{fits(it,f.items)})
+            if(!f.items.all{fits(it,f.items)}){
+                // Early two-room builds used different coordinates and a
+                // tighter desk. Leave every nonintersecting record intact.
+                val desired=f.items.associate{it.id to it.at}
+                val placed=mutableListOf<Item>()
+                val baseFloor=Floor(f.name,placed,emptyList())
+                val remaining=mutableListOf<Item>()
+                val order=f.items.sortedWith(compareBy<Item>{it.at!=it.origin}.thenByDescending{it.w*it.d})
+                for(o in order)if(fits(o,placed))placed+=o else remaining+=o
+                val repaired=remaining.all{o->
+                    val candidate=baseFloor.placeNear(o)?:baseFloor.placeNear(o,o.origin)
+                    if(candidate!=null){o.at=candidate.at;placed+=o}
+                    candidate!=null
+                }
+                if(!repaired)for(o in f.items)o.at=o.origin
+                adjusted(name,f.items.count{desired[it.id]!=it.at})
+                check(f.items.all{fits(it,f.items)})
+            }
             f.seats.forEachIndexed{i,s->
                 val id=old["$name-seat-$i"] as? String?:s.who
                 val state=old["$name-state-$i"] as? String?:s.state

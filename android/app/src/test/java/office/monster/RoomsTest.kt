@@ -54,6 +54,20 @@ class RoomsTest {
         assertEquals(desk.at.x-.2f,result[1].items.first().at.x,.001f)
         assertEquals(people(result[1]),people(rooms.decode(rooms.encode(result))[1]))
     }
+    @Test fun oldOverlappingPositionsKeepAllFurnitureAndPeople(){
+        val desk=rooms.preset(1).items.first()
+        var adjusted=0
+        val copy=rooms.legacy(mapOf("Loft-2-x" to desk.at.x,"Loft-2-z" to desk.at.z,
+            "Loft-state-1" to "celebrating","Loft-seat-0" to "orbit","Loft-seat-1" to "moss")){_,n->adjusted+=n}
+        assertEquals(1,adjusted)
+        val loft=copy[1]
+        assertEquals(rooms.preset(1).items.size,loft.items.size)
+        assertEquals("orbit",loft.seats[0].who)
+        assertEquals("celebrating",loft.seats[1].state)
+        assertEquals(60,copy.sumOf{people(it).size})
+        assertTrue(loft.items.all{fits(it,loft.items)})
+        assertEquals(rooms.encode(copy),rooms.encode(rooms.decode(rooms.encode(copy))))
+    }
     @Test fun rotationsAndRemovedSeatsKeepOccupants(){
         val start=rooms.preset(1)
         val single=rooms.types.getValue("sofa").create(1,Point(0f,0f),turn=2)
