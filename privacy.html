@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fafbf3">
+  <title>Privacy Policy · Monster Office</title>
+  <style>
+    :root {
+      --ink: #153b34;
+      --moss: #006b54;
+      --mint: #c5efdf;
+      --lime: #d6f288;
+      --muted: #455f57;
+      --cream: #fafbf3;
+      --sheet: #ffffff;
+      --sand: #eaf0e6;
+      --outline: #c2cec5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--cream);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--outline);
+      margin-bottom: 32px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--mint);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+    h1 {
+      font-size: clamp(30px, 5vw, 40px);
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      margin: 0 0 10px;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 15px;
+      margin: 0 0 28px;
+    }
+    .summary {
+      background: var(--sheet);
+      border: 1px solid var(--outline);
+      border-radius: 22px;
+      padding: 22px 24px;
+      margin-bottom: 32px;
+    }
+    .summary h2 {
+      margin-top: 0;
+      font-size: 18px;
+    }
+    .summary ul {
+      margin: 0;
+      padding-left: 20px;
+    }
+    h2 {
+      font-size: 21px;
+      letter-spacing: -0.015em;
+      margin: 32px 0 10px;
+      color: var(--ink);
+    }
+    p, li {
+      color: #21453e;
+      font-size: 16px;
+    }
+    ul {
+      padding-left: 22px;
+    }
+    li + li {
+      margin-top: 6px;
+    }
+    .note {
+      background: var(--sand);
+      border-radius: 16px;
+      padding: 16px 20px;
+      margin: 18px 0;
+      font-size: 15px;
+    }
+    a {
+      color: var(--moss);
+      font-weight: 600;
+    }
+    footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--outline);
+      color: var(--muted);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="brand">Monster Office</span>
+      <span class="badge">Dylandersen Labs</span>
+    </header>
+
+    <h1>Privacy Policy</h1>
+    <p class="meta">Effective date: December 27, 2026 &middot; Package: <code>office.monster</code></p>
+
+    <section class="summary" aria-label="Summary">
+      <h2>The short version</h2>
+      <ul>
+        <li><strong>Monster Office works offline.</strong> Your room layouts, monster roster, Puddlehop Express progress, arcade scores, and photo roll are stored locally on your device.</li>
+        <li><strong>No ads, no ad trackers, and no third-party analytics SDKs.</strong> We never sell or share your personal data.</li>
+        <li><strong>No account required to play.</strong> You only sign in with Google if you choose to buy or restore optional cosmetic wardrobe packs in builds where the online shop is enabled.</li>
+      </ul>
+    </section>
+
+    <h2>1. Who we are</h2>
+    <p>
+      Monster Office (Android package <code>office.monster</code>) is developed and published by
+      <strong>Dylandersen Labs</strong>. If you have any questions about this policy or your data, contact us at
+      <a href="mailto:dylandersen@gmail.com">dylandersen@gmail.com</a>
+      .
+    </p>
+
+    <h2>2. Data stored only on your device</h2>
+    <p>
+      All core gameplay runs locally on your Android device without sending data to our servers:
+    </p>
+    <ul>
+      <li><strong>Game progress and saves:</strong> Your headquarters layout, custom Route Lab pages, career progress, friendships, crafted items, and Lantern Arcade high scores are stored in app-private local storage on your device.</li>
+      <li><strong>Photos you export:</strong> When you choose <em>Save photo</em> in Photo mode, Monster Office writes a PNG image to your device’s <code>Pictures/Monster Office</code> folder and keeps a local photo roll on your device. Photos are never uploaded to our servers.</li>
+      <li><strong>Room layout export/import:</strong> If you manually export or import a room layout file using the Android system file picker, that file stays entirely under your control.</li>
+    </ul>
+
+    <h2>3. Optional shop &amp; in-app purchases</h2>
+    <p>
+      In offline preview builds, paid checkout is disabled and Monster Office makes no network requests to our servers.
+    </p>
+    <p>
+      In release builds where optional cosmetic wardrobe packs (<em>Midnight Parade</em>, <em>Sunday Picnic</em>, and
+      <em>Harbor Regatta</em>) are enabled through Google Play Billing, signing in with Google is strictly optional and
+      used only to bind and restore your permanent cosmetic packs across devices:
+    </p>
+    <ul>
+      <li><strong>What is processed:</strong> When you sign in to the shop, Google provides a short-lived Google ID token to verify your identity, and Google Play provides purchase tokens for Monster Office wardrobe packs.</li>
+      <li><strong>What our receipt ledger stores:</strong> Our verification service derives an opaque, keyed cryptographic account identifier (HMAC-SHA-256) and stores only that opaque account ID, issuance timestamp, Google Play purchase tokens, owned/pending pack IDs, and verification retry metadata.</li>
+      <li><strong>What we never store:</strong> Our receipt service never stores your raw Google account ID, name, email address, ID tokens, or payment card details. All payment processing is handled solely by Google Play.</li>
+      <li><strong>Encryption in transit:</strong> All communication with our receipt service uses HTTPS (TLS 1.2+).</li>
+      <li><strong>Offline cache:</strong> Your device keeps a local cached copy of verified pack access in app-private storage for up to 7 days of offline play, which is cleared when you sign out or delete your shop account.</li>
+    </ul>
+
+    <h2>4. Advertising, analytics &amp; third parties</h2>
+    <p>
+      Monster Office contains <strong>no advertisements</strong>, <strong>no advertising identifiers</strong>, and
+      <strong>no third-party analytics, telemetry, or crash-reporting SDKs</strong>. We do not sell, rent, or share user
+      data with third parties for marketing or advertising.
+    </p>
+    <p>
+      When optional purchases are enabled, Google Play Billing and Google Identity Services (Credential Manager) are
+      provided by Google LLC and governed by
+      <a href="https://policies.google.com/privacy" rel="noopener noreferrer">Google’s Privacy Policy</a>.
+    </p>
+
+    <h2>5. Account deletion &amp; data retention</h2>
+    <p>
+      You have complete control over your data at any time:
+    </p>
+    <ul>
+      <li><strong>Delete local game progress:</strong> Clear app storage for Monster Office in Android Settings, or uninstall the app.</li>
+      <li><strong>Delete an optional shop account:</strong> Use <em>Delete shop account</em> directly inside the app’s Studio Shop, use our public account deletion page (<code>/delete-account</code> when the online shop is active), or email <a href="mailto:dylandersen@gmail.com">dylandersen@gmail.com</a>.</li>
+      <li><strong>Effect of shop account deletion:</strong> We immediately erase your opaque shop account ID, purchase tokens, pack access records, and pending order checks from the live ledger. Deleting a shop account does not erase your local on-device game progress, your Google account, or Google Play’s own order records, and does not issue refunds.</li>
+    </ul>
+    <div class="note">
+      <strong>Backups &amp; support messages:</strong> Any encrypted server backups containing deleted shop records expire
+      on our published backup retention schedule, and support emails are removed once a deletion request is closed.
+    </div>
+
+    <h2>6. Children’s privacy</h2>
+    <p>
+      Monster Office does not knowingly collect personal information from children. Because core gameplay is completely
+      offline and requires no account, anyone can play without providing personal data. If you believe a child has
+      provided personal information to us via support email or the optional shop, please contact
+      <a href="mailto:dylandersen@gmail.com">dylandersen@gmail.com</a> and we will promptly delete it.
+    </p>
+
+    <h2>7. Changes to this policy</h2>
+    <p>
+      We may update this Privacy Policy as Monster Office evolves (for example, when enabling the optional wardrobe shop).
+      We will update the effective date at the top of this page whenever changes take effect.
+    </p>
+
+    <h2>8. Contact us</h2>
+    <p>
+      Dylandersen Labs<br>
+      Email: <a href="mailto:dylandersen@gmail.com">dylandersen@gmail.com</a>
+    </p>
+
+    <footer>
+      &copy; 2026 Dylandersen Labs · Monster Office (<code>office.monster</code>)
+    </footer>
+  </div>
+</body>
+</html>
