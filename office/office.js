@@ -2,7 +2,9 @@ import { monsterList, monsters } from '../avatar/index.js';
 import { item, catalog, palette, seatsFor, starter, illustratedPositions, footprint, fits, valid, placeNear, stageTeam, options, detail, originalScale, expandOffice } from './layout.js';
 import { picker } from './picker.js';
 import { supportAt } from './drop.js';
-import { thumbnails } from './thumbnails.js';
+import { thumbnails as original } from './thumbnails.js';
+import { extras } from './headquarters-thumbs.js';
+const thumbnails={...original,...extras};
 
 import {levels,restore,floorRoom} from './floors.js';
 const $ = id => document.getElementById(id);
@@ -183,7 +185,7 @@ function rebuildTargets(){
   });
 }
 rebuildTargets();
-const tiles=Object.entries(catalog).filter(([id])=>thumbnails[id]).map(([type,[name]])=>{
+const tiles=Object.entries(catalog).map(([type,[name]])=>{
   const card=document.createElement('button');
   card.className='tile';
   card.dataset.kind=type;

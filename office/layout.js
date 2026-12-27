@@ -12,6 +12,12 @@ export const palette = {
 };
 export const colors = Object.values(palette);
 export const catalog = {
+  automaton:['Assembly stand',8.7,6.9,8.3,'pine'],
+  printer:['3D printer',5.7,4.5,4.95,'pine'],
+  lagoon:['Lily pool',15.3,11.2,1.18,'sage'],
+  plumtree:['Flowering plum',6.5,6.5,7.8,'rose'],
+  scope:['Observatory',9.2,7.1,7.9,'ochre'],
+  booth:['DJ booth',7.7,3.5,2.74,'pine'],
   patisserie:['Pastry counter',10.4,4.5,3.96,'pine'],
   desk:    ['Workstation',3.96,3.52,1.16,'oak'],
   sofa:    ['Sofa',5.48,2.78,1,'clay'],

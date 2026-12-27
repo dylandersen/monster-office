@@ -6,37 +6,42 @@
   <meta name="theme-color" content="#f9fbf5">
   <title>The office · Monster Office</title>
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="../styles.css?v=hq1798367783">
-  <link rel="stylesheet" href="./office.css?v=hq1798367783">
+  <link rel="stylesheet" href="../styles.css?v=hq1798368194">
+  <link rel="stylesheet" href="./office.css?v=hq1798368194">
   <!-- Pin shared dependencies too. A new entry URL alone still reuses an
        older Studio renderer with an incompatible set of named exports. -->
   <script type="importmap">
   {
     "imports": {
-      "../3d/vendor/stage-runtime.js": "../3d/vendor/stage-runtime.js?v=hq1798367783",
-      "../avatar/index.js": "../avatar/index.js?v=hq1798367783",
-      "../avatar/element.js": "../avatar/element.js?v=hq1798367783",
-      "../avatar/monsters.js": "../avatar/monsters.js?v=hq1798367783",
-      "../avatar/render.js": "../avatar/render.js?v=hq1798367783",
-      "../3d/model-source.js": "../3d/model-source.js?v=hq1798367783",
-      "../3d/motion.js": "../3d/motion.js?v=hq1798367783",
-      "../3d/clay.js": "../3d/clay.js?v=hq1798367783",
-      "./hands.js": "./hands.js?v=hq1798367783",
-      "./hands-data.js": "./hands-data.js?v=hq1798367783",
-      "./fittings.js": "./fittings.js?v=hq1798367783",
-      "./thumbnails.js": "./thumbnails.js?v=hq1798367783",
-      "./headphones.js": "./headphones.js?v=hq1798367783",
-      "./seating.js": "./seating.js?v=hq1798367783",
-      "./picker.js": "./picker.js?v=hq1798367783",
-      "./layout.js": "./layout.js?v=hq1798367783",
-      "./drop.js": "./drop.js?v=hq1798367783",
-      "./routines.js": "./routines.js?v=hq1798367783",
-      "./reactions.js": "./reactions.js?v=hq1798367783",
-      "./props.js": "./props.js?v=hq1798367783",
-      "./props-data.js": "./props-data.js?v=hq1798367783",
-      "./life.js": "./life.js?v=hq1798367783",
-      "./world.js": "./world.js?v=hq1798367783",
-      "./furniture.js": "./furniture.js?v=hq1798367783"
+      "../3d/vendor/stage-runtime.js": "../3d/vendor/stage-runtime.js?v=hq1798368194",
+      "../avatar/index.js": "../avatar/index.js?v=hq1798368194",
+      "../avatar/element.js": "../avatar/element.js?v=hq1798368194",
+      "../avatar/monsters.js": "../avatar/monsters.js?v=hq1798368194",
+      "../avatar/render.js": "../avatar/render.js?v=hq1798368194",
+      "../3d/model-source.js": "../3d/model-source.js?v=hq1798368194",
+      "../3d/motion.js": "../3d/motion.js?v=hq1798368194",
+      "../3d/clay.js": "../3d/clay.js?v=hq1798368194",
+      "./hands.js": "./hands.js?v=hq1798368194",
+      "./hands-data.js": "./hands-data.js?v=hq1798368194",
+      "./fittings.js": "./fittings.js?v=hq1798368194",
+      "./thumbnails.js": "./thumbnails.js?v=hq1798368194",
+      "./headphones.js": "./headphones.js?v=hq1798368194",
+      "./seating.js": "./seating.js?v=hq1798368194",
+      "./picker.js": "./picker.js?v=hq1798368194",
+      "./layout.js": "./layout.js?v=hq1798368194",
+      "./drop.js": "./drop.js?v=hq1798368194",
+      "./routines.js": "./routines.js?v=hq1798368194",
+      "./reactions.js": "./reactions.js?v=hq1798368194",
+      "./props.js": "./props.js?v=hq1798368194",
+      "./props-data.js": "./props-data.js?v=hq1798368194",
+      "./life.js": "./life.js?v=hq1798368194",
+      "./floors.js": "./floors.js?v=hq1798368194",
+      "./headquarters-data.js": "./headquarters-data.js?v=hq1798368194",
+      "./transit.js": "./transit.js?v=hq1798368194",
+      "./theater.js": "./theater.js?v=hq1798368194",
+      "./../3d/acting.js": "./../3d/acting.js?v=hq1798368194",
+      "./world.js": "./world.js?v=hq1798368194",
+      "./furniture.js": "./furniture.js?v=hq1798368194"
     }
   }
   </script>
@@ -171,7 +176,7 @@
       link.hidden = false;
     }
     const timeout = setTimeout(() => unavailable(new Error('Office scripts timed out')), 12000);
-    import('./office.js?v=hq1798367783').catch(unavailable).finally(() => clearTimeout(timeout));
+    import('./office.js?v=hq1798368194').catch(unavailable).finally(() => clearTimeout(timeout));
   </script>
 </body>
 </html>

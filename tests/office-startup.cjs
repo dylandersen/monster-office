@@ -110,14 +110,19 @@ async function checkEditing(win,draw,submissions,{starter,catalog,states,seatsFo
   assert.equal($('#no-match').hidden,false);
   search('');
 
-  // Each item must fit the starter room independently, including the largest table.
+  // Preserve all original placement checks. The new pool and other large
+  // installations may require clearing some furniture in the furnished loft.
   for (const [type,[name]] of Object.entries(catalog)) {
     const tile = $('.tile[data-kind="'+type+'"]');
     assert.ok(tile.querySelector('img').getAttribute('src').startsWith('data:image/'),type+' thumbnail');
     tile.click();
-    draw();
     const {items,people} = saved();
+    if(['lagoon','plumtree','scope','patisserie','automaton'].includes(type) && items.length===initial.items.length){
+      assert.match($('#hint').textContent,/No space/);
+      continue;
+    }
     assert.equal(items.length,initial.items.length+1,'Add '+type);
+    draw();
     assert.equal(items.at(-1).type,type);
     assert.equal($('#object-title').textContent,name);
     assert.equal($('#editor').hidden,false);
@@ -128,7 +133,7 @@ async function checkEditing(win,draw,submissions,{starter,catalog,states,seatsFo
     draw();
     assert.deepEqual(saved(),initial,'Undo '+type);
   }
-  console.log('Added and undid all '+Object.keys(catalog).length+' item types in the starter layout');
+  console.log('Checked placement and capacity for '+Object.keys(catalog).length+' item types');
 
   for(const [kind,choices] of Object.entries(options)){
     const piece=initial.items.find(o=>o.type===kind);

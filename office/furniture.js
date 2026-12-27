@@ -494,10 +494,11 @@ export function furnish(scene, items, architecture=true,level=1,stack=false) {
       shadow(p,0,.933,0,1.65,1.53);
     },
   };
-  function sculpt(p,id) {
-    for(const [name,c,x,y,z,w,h,d,rx,ry,rz] of sets[id])custom(p,name,c,x,y,z,w,h,d).rotation.set(rx,ry,rz);
+  function sculpt(p,id,finish) {
+    const trim={patisserie:0x174849,printer:0x174849,automaton:0x87c6ac,lagoon:0x174849,plumtree:0xf3a2ae,scope:0x174849,booth:0x174849}[id];
+    for(const [name,c,x,y,z,w,h,d,rx,ry,rz] of sets[id])custom(p,name,finish && c===trim?finish:c,x,y,z,w,h,d).rotation.set(rx,ry,rz);
   }
-  for(const id in sets)makers[id]=(p)=>{sculpt(p,id);shadow(p,0,0,0,catalog[id][1]*1.4,catalog[id][2]*1.6)};
+  for(const id in sets)makers[id]=(p,c)=>{sculpt(p,id,c===palette[catalog[id][4]]?null:c);shadow(p,0,0,0,catalog[id][1]*1.4,catalog[id][2]*1.6)};
   if(architecture) {
     if(level!=null) {
       sculpt(at(assembly,35.4,0,10),'lift');
@@ -573,6 +574,103 @@ export function furnish(scene, items, architecture=true,level=1,stack=false) {
       box(house,cream,.26,-.106,.042,.338,.348,.07);
     }
     for(let i=0;i<2;i++)plant(world,20.43+.493*i,1.747,-5.696,.313+i*.1,cream);
+    if(level>=2){
+      const lab=level===2, garden=level===3;
+      // Each level has a distinct floor finish. Preserve the same pick plane.
+      for(let i=0;i<20;i++)for(let j=0;j<12;j++){
+        const c=lab?[0xa9b9b3,0xb1c1bf,0xb4c0b8]:garden?[0xb4c481,0xbace98,0xc1ce91]:[0xb47a54,0xc79065,0xb77e57];
+        box(world,c[(i*7+j*5)%3],i*1.523-14.48,-.02,j*1.7-9.39,1.519,.045,1.695,.009);
+      }
+      if(lab){
+        box(world,0x344e59,0,3.51,-10.07,30.61,7.08,.47);
+        box(world,0x39535a,-15.14,3.5,-1.67,.51,7,16.6);
+        // Long ribbon windows and the suspended yellow crane.
+        for(let j=0;j<10;j++){
+          const x=-13.5+3*j;
+          box(world,0x98c7ca,x,4.45,-9.79,2.82,3.9,.15);
+          for(let k=-2;k<=2;k++){
+            const h=.64+Math.sin(k*6.11+j*1.48)*.5;
+            box(world,blue,x+.53*k,2.5+h/2,-9.67,.53,h,.12);
+          }
+          box(world,0x344e59,x,5,-9.61,3,.14,.12);
+          box(world,gold,x,2.51,-9.61,2.93,.13,.22);
+          if(j%2) {
+            for(const dx of [-1,1])pole(world,ink,[x+dx,6.8,-9.6],[x+dx,6.8,-7.6],.06);
+            box(world,cream,x,6.7,-7.6,3.15,.22,.54);
+          }
+        }
+        for(const y of [1,5.6,6.3])box(world,y===1?gold:coral,-14.73,y,-1.66,.19,.23,16.5);
+        for(let j=0;j<4;j++){
+          const panel=at(world,-14.71,3.4,-7.42+j*3.8,half);
+          box(panel,blue,0,0,0,3.36,3.52,.15);
+          for(let i=-5;i<=5;i++){
+            box(panel,0x7092a0,0,i*.27,.09,3,.02,.02);
+            box(panel,0x7092a0,i*.27,0,.09,.02,3,.02);
+          }
+          loop(panel,cream,0,0,.13,1.8);
+          for(let i=0;i<j+2;i++)box(panel,white,-.78+i*.4,.3*Math.sin(i),.17,.27,.54,.14).rotation.z=i*.59;
+        }
+        for(const x of [-9,2.8]){
+          box(world,ink,x,4.1,-6.41,.36,8.2,.42);
+          for(let j=0;j<6;j++)box(world,gold,x,j*.63+1,-6.15,.39,.22,.07).rotation.z=-.4;
+        }
+        box(world,gold,-3.1,8.28,-6.4,12.19,.64,.57);
+        for(let i=0;i<8;i++)box(world,ink,-8.3+i*.27,8.28,-6.09,.12,.51,.05).rotation.z=-.44;
+        box(world,coral,-.32,7.8,-6.39,1.31,.71,.84);
+        pole(world,ink,[-.32,7.71,-6.39],[-.32,5.62,-6.39],.087);
+        loop(world,brass,-.32,5.36,-6.39,.78);
+      }else if(garden){
+        // A timber winter garden with mountains in cut paper relief.
+        box(world,0xafd5c2,0,3.29,-10.03,30.64,6.77,.4);
+        for(let j=0;j<12;j++){
+          const x=-13.5+j*2.4;
+          ball(world,j%2?0x67967d:0x80b1a1,x,1.6,-9.79,4.5,4+j%3,.13);
+          ball(world,0x497a65,x,1.36,-9.62,3.96,3+.8*Math.cos(j),.12);
+        }
+        box(world,pine,0,1.07,-9.56,30.6,2.14,.24);
+        for(let j=0;j<13;j++){
+          const x=-15+j*2.5;
+          box(world,wood,x,3.5,-9.35,.18,7,.26);
+          if(j%2===0)box(world,oak,x,6.94,-7.16,.27,.28,5.8);
+          if(j%2){
+            pole(world,brass,[x,6.98,-5],[x,5.49,-5],.045);
+            ball(world,0xffd78f,x,5.13,-5,.79,1.21,.79);
+          }
+        }
+        for(const z of [-5,-7,-9.25])box(world,wood,0,7.01,z,30.53,.27,.32);
+        box(world,wood,-14.97,2.38,-1.5,.25,4.76,16.83);
+        for(let j=0;j<40;j++){
+          const h=4.28+.43*Math.cos(j*1.21);
+          drum(world,j%2?leaf:0x809356,-14.6,h/2,-9.36+.40*j,.29,h);
+        }
+        for(let j=0;j<6;j++)plant(world,-14,0,-8.94+j*2.91,1.5,wood);
+      }else{
+        // Low parapet, downtown relief, mast lights and a string of lanterns.
+        for(let j=0;j<28;j++){
+          const x=-14.3+j*1.06,h=1.6+3.66*Math.abs(Math.cos(j*1.83));
+          const block=at(world,x,0,-9.97);
+          box(block,[0x5b8190,0x7c97af,0x678e99][j%3],0,h/2,0,1,h,.5);
+          if(j%3===0)drum(block,brass,0,h+.41,0,.069,.99);
+          for(let k=0;k<(h-.6)/.61;k++)for(let c=-1;c<=1;c++)
+            box(block,(k*5+c+j)%3?0xacc8ca:0xffdea0,c*.26,.45+k*.61,.26,.15,.27,.04);
+        }
+        for(const y of [.14,1.58]){
+          box(world,pine,0,y,-9.51,30.17,.15,.19);
+          box(world,pine,-14.93,y,-1,.17,.15,17.26);
+        }
+        for(let j=0;j<21;j++)box(world,pine,-14.9+j*1.49,.81,-9.51,.093,1.5,.15);
+        for(let j=0;j<13;j++)box(world,pine,-14.93,.81,-9.45+j*1.39,.093,1.5,.15);
+        for(const x of [-14.5,0,14.5])drum(world,pine,x,3.52,-7.85,.14,7.14);
+        for(const start of [-14.5,0]){
+          const pt=j=>[start+14.5*j/16,7.08-1.39*Math.sin(j*Math.PI/16),-7.85];
+          for(let j=0;j<16;j++){
+            pole(world,ink,pt(j),pt(j+1),.045);
+            const [x,y,z]=pt(j);
+            ball(world,j%4===1?coral:j%4===3?mint:0xffeda3,x,y-.28,z,.29,.57,.29);
+          }
+        }
+      }
+    }else{
     // Back wall. Twin-height steel windows with a distant city relief.
     box(world,0xece0cb,0,3.31,-10.075,30.51,6.66,.4,.12);
     box(world,0x729889,-15.08,3.31,-1.64,.4,6.66,17.28,.12);
@@ -666,6 +764,7 @@ export function furnish(scene, items, architecture=true,level=1,stack=false) {
       custom(world,'shade',x===4.98||x===-10.98?coral:pine,x,4.931,-7.85);
       ball(world,0xffecb6,x,4.949,-7.85,.929,.235,.929);
     }
+  }
   }
   for (const obj of items) {
     owner=obj.id;
