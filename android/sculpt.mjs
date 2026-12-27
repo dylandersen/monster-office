@@ -6,7 +6,7 @@ import {SoftwareRenderer} from "../3d/software.js";
 import {OrthographicCamera} from "../3d/vendor/stage-runtime.js";
 // Offline art compiler. No JavaScript engine, network or WebView in the APK.
 import {readFileSync,writeFileSync,mkdirSync,rmSync} from 'node:fs';
-import {GLTFLoader,Scene,Matrix4,Vector3,Color,SphereGeometry,RoundedBoxGeometry} from '../3d/vendor/stage-runtime.js';
+import {GLTFLoader,Scene,Matrix4,Vector3,Color,PlaneGeometry,SphereGeometry,RoundedBoxGeometry} from '../3d/vendor/stage-runtime.js';
 import {createActor} from '../3d/clay.js';
 import {signature,duration} from '../office/signatures.js';
 import {acting} from '../3d/acting.js';
@@ -121,7 +121,20 @@ const floors=levels.map((name,index)=>{
   });
   const items=room.items.map(o=>({...o,w:catalog[o.type][1],d:catalog[o.type][2]}));
   const seats=seatsFor(items).map((s,i)=>({...s,...room.people[i]}));
-  write('floor'+index+'.json',Object.fromEntries(groups));
+  // Store instances in draw order, once per geometry/material pair. The
+  // only parts updated after a move are the affected translations.
+  const draws=new Map();
+  for(const [owner,parts] of groups)for(const [mesh,...part] of parts){
+    const shadow=part.pop(),stairs=owner===-1;
+    const id=[mesh,shadow,+stairs].join('/');
+    if(!draws.has(id))draws.set(id,{mesh,shadow,stairs,records:[]});
+    draws.get(id).records.push(owner,...part);
+  }
+  const payload=[];
+  for(const {mesh,shadow,stairs,records} of [...draws.values()].sort((a,b)=>a.shadow-b.shadow)){
+    payload.push(mesh,shadow,+stairs,records.length/20,...records);
+  }
+  writeFileSync(out+'floor'+index+'.batch',Buffer.from(Float32Array.from(payload).buffer));
   return {name,items,seats,events:events[index]};
 });
 // Reversible, collision-checked walk onto the roof rug for the default layout.
@@ -136,7 +149,8 @@ const dancers=[...troupe.cast.keys()].map(index=>{
 });
 write('dance.json',{start:troupe.start,finish:troupe.finish,dancers});
 bakeBreaks(out,geometry);
-write('office.json',{meshes,cast,floors,box,ball});
+const shadow=geometry(new PlaneGeometry(1,1));
+write('office.json',{meshes,cast,floors,box,ball,shadow});
 
 // Plain data so the JVM regression can exercise actual room geometry without Android.
 writeFileSync('app/build/loft.tsv',floors[1].items.map(o=>[o.id,o.type,o.x,o.z,o.w,o.d,o.turn*Math.PI/4].join('\t')).join('\n'));

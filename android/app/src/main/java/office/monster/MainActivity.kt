@@ -23,6 +23,7 @@ import android.view.ScaleGestureDetector
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -88,6 +89,7 @@ class MainActivity:ComponentActivity() {
     private var selected by mutableStateOf("moss")
     private var level by mutableIntStateOf(1)
     private var note by mutableStateOf("")
+    private var tracking by mutableStateOf(false)
     private var editing by mutableStateOf(false)
     private var paused by mutableStateOf(false)
     private var revision by mutableIntStateOf(0)
@@ -105,10 +107,12 @@ class MainActivity:ComponentActivity() {
     }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The stage uses a light cream surface in both system themes.
+        val bars=SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle=bars,navigationBarStyle=bars)
         val art=Art(this)
         selected=art.floors[1].seats.firstOrNull{it.who!=""}?.who.orEmpty()
-        stage=Stage(art){who,index,message->runOnUiThread{selected=who;level=index;note=message;revision++}}
+        stage=Stage(art){who,index,message,follow->runOnUiThread{selected=who;level=index;note=message;tracking=follow;revision++}}
         stage.who=selected
         stage.onEffect={event->runOnUiThread{
             if(sound)tones.value.startTone(if(event=="lift")ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_ACK,140)
@@ -252,7 +256,7 @@ class MainActivity:ComponentActivity() {
                             val m=art.cast[selected]
                             Row(verticalAlignment=Alignment.CenterVertically){
                                 Text(if(editing)"Move furniture" else m?.name?:"Choose a teammate",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
-                                if(level>=0 && !editing){
+                                if(level>=0 && !editing && !tracking){
                                     Box{
                                         if(m!=null)TextButton(onClick={activities=true}){Text("Activity")}
                                         DropdownMenu(expanded=activities,onDismissRequest={activities=false}){
@@ -278,16 +282,19 @@ class MainActivity:ComponentActivity() {
                                 note!=""->note
                                 else->m?.line?:"Tap a floor to visit."},style=MaterialTheme.typography.bodyMedium)
                             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                if(editing)FilledTonalButton(onClick={reset=true}){Text("Restore furniture")}
+                                if(tracking)Button(onClick={play{tour()}}){Text("Stop following")}
+                                else if(editing)FilledTonalButton(onClick={reset=true}){Text("Restore furniture")}
                                 else {
                                 Button(enabled=m!=null && !editing,onClick={paused=false;play{cheer()}},contentPadding=PaddingValues(horizontal=14.dp)){Text(if(m?.trick.isNullOrEmpty())"Cheer" else "Perform")}
                                 FilledTonalButton(enabled=m!=null && level>=0 && !editing,onClick={
                                     val dest=(level+1)%art.floors.size;paused=false;play{send(dest)}
                                 }){Text("Elevator")}
                                 }
-                                TextButton(enabled=level>=0,onClick={editing=!editing;val e=editing;play{edit=e}}){Text(if(editing)"Done" else "Edit")}
+                                if(!editing && !tracking && level>=0 && m!=null)
+                                    FilledTonalButton(onClick={paused=false;play{tour()}},contentPadding=PaddingValues(horizontal=11.dp)){Text("Follow")}
+                                if(!tracking)TextButton(enabled=level>=0,onClick={editing=!editing;val e=editing;play{edit=e}}){Text(if(editing)"Done" else "Edit")}
                             }
-                            if(level>=0 && !editing){
+                            if(level>=0 && !editing && !tracking){
                                 if(wide) Text("Team scenes",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
                                 FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                     art.floors[level].events.forEachIndexed{i,event->
@@ -299,7 +306,7 @@ class MainActivity:ComponentActivity() {
                                     }
                                 }
                             }
-                            if(wide)Text("Pinch to zoom. Tap a teammate for a close-up.",style=MaterialTheme.typography.bodyMedium)
+                            if(wide)Text(if(tracking)"Pinch to zoom. Tap the room to stop following." else "Pinch to zoom. Tap a teammate for a close-up.",style=MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
