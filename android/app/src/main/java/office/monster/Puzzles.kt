@@ -195,4 +195,3 @@ data class Puzzle(
         }
     }
 }
-

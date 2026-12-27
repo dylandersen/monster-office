@@ -98,6 +98,30 @@ class CareerTest {
         assertEquals(Look("tophat","jam"),Wardrobe.worn(book,"moss",packs))
         assertEquals(Look(),Wardrobe.worn(Save.decode(Save.encode(book)),"moss",emptySet()))
     }
+    @Test fun interruptionAndReplayKeepOnlyBestLetterStamp(){
+        val job=Job(JobKind.STORY,0)
+        val p=job.puzzle()
+        val launched=Book().start(job,Book().crewFor(job),0)
+        val run=launched.round!!
+        val halfway=launched.copy(round=run.copy(actions=listOf(p.guide.first())))
+        val recovered=Save.decode(Save.encode(halfway))
+        val restored=recovered.round!!
+        assertEquals(1,restored.replay(p)!!.moves)
+        assertEquals(3,p.trace(restored.replay(p)!!).cells.size)
+        val solved=restored.copy(actions=p.guide)
+        val first=recovered.copy(round=solved).finish(solved)!!
+        assertEquals(96,first.after.buttons)
+        assertEquals(40,first.after.xp)
+        val replay=first.after.start(job,first.after.crewFor(job),0)
+        val next=replay.round!!.copy(actions=p.guide,hints=3)
+        val repeat=replay.copy(round=next).finish(next)!!
+        assertEquals(1,repeat.stars)
+        assertEquals(3,repeat.after.scores["moss"])
+        assertEquals(1,repeat.after.letters)
+        assertTrue(repeat.buttons<first.buttons)
+        assertNull(repeat.after.finish(solved))
+    }
+
     @Test fun interruptedOrInvalidRunDoesNotLoseWallet(){
         val job=Job(JobKind.STORY,0)
         val current=Book(buttons=812).start(job,listOf("pip"),0)

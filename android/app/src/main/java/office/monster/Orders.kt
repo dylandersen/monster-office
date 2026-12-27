@@ -196,4 +196,3 @@ class Orders(val seed:Int, difficulty:Int) {
         return Puzzle(Trade.REEF,n,Board(List(n*n){if(it in givens)1 else 0}),guide,guide.size,marks=givens,rows=rows,columns=columns)
     }
 }
-

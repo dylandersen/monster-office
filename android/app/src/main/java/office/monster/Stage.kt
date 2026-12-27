@@ -180,7 +180,7 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         if(at==4 && number==0 && danceFloor(room)){
             eventKey="duet4-0-";performer=""
             if(!automatic){
-                paused=false;onEffect("cheer")
+                paused=false;onEffect("cheer");onEffect("show-$at")
                 center=Point(7f,-1.5f);zoom=2.93f;dirty=true;who=ensemble.first().who;show(event.name)
             }
             return
@@ -192,7 +192,7 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         eventKey="duet$at-$number-"
         performer="";cue=time;nextShow=time+8.3f
         if(!automatic){
-            paused=false;onEffect("cheer")
+            paused=false;onEffect("cheer");onEffect("show-$at")
             who=lead.who
             val a=ensemble.minOf{it.at.x};val b=ensemble.maxOf{it.at.x}
             val c=ensemble.minOf{it.at.z};val d=ensemble.maxOf{it.at.z}
@@ -712,7 +712,7 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
             }else if(elapsed>=it.finish){
                 val id=it.seat.who
                 if(tracking)stopTracking()
-                if(!visiting){it.arrive();art.save()}
+                if(!visiting){it.arrive();art.save();onEffect("elevator")}
                 ride=null
                 if(!visiting && id==who){select(id);cue=time;performer=id;nextShow=time+9f;onEffect("lift")}else show()
                 next=time+10f
