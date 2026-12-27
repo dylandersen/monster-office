@@ -2,6 +2,7 @@
 import numpy as np
 from scipy import signal
 
+from neon import pad
 from ensemble import SR, TAU, band, beat, clock, grain, modes, note, pitch, ramp, release
 
 
@@ -173,5 +174,37 @@ def arcade():
     return {'arcade-hit': hit, 'arcade-score': score, 'arcade-miss': miss, 'arcade-jump': jump}
 
 
+def comet():
+    """A taut slingshot, a collected star and a goal across the night sky."""
+    launch = Cue(.654, 5122)
+    t = clock(.49)
+    hz = np.interp(t,[0,.014,.059,.145,.32,.49], [510,325,154,455,981,1531])
+    cycles = np.cumsum(hz) / SR
+    elastic = np.sin(TAU*cycles) + .32*np.sin(TAU*cycles*2.001)
+    launch.mix(.001, elastic * ramp(t,.002) * np.exp(-t/.139) * release(t,.37,.11), .58)
+    launch.block(.002, 272, .399, .032)
+    launch.noise(.032, .456, 1000, 6150, .081, .122)
+    for j in range(4):
+        launch.play(.153 + j*.047, 'marimba', (69,74,77,81)[j], .072, .139-j*.021)
+
+    bonus = Cue(.569, 5077)
+    bonus.block(.001, 495, .198, .022)
+    for j, key in enumerate((69, 74, 81)):
+        bonus.play(.049*j, 'celesta', key, .112, .167+j*.049)
+        bonus.play(.049*j, 'marimba', key-12, .132, .127)
+
+    goal = Cue(1.17, 5277)
+    goal.noise(.017, .387, 3320, 9350, .036, .102)
+    for j, (at, key) in enumerate(((0,62),(.071,65),(.138,69),(.242,72),(.386,77))):
+        goal.play(at, 'marimba', key, .21, .383)
+        goal.play(at+.005, 'celesta', key+12 if j<3 else key, .174, .163)
+    for j, key in enumerate([50,57,65,69,72]):
+        goal.play(.397 + j*.009, 'reedkey', key, .28, .177)
+    goal.mix(.407, beat(goal.rng,'heel'), .38)
+    return {'arcade-launch': launch, 'arcade-bonus': bonus, 'arcade-goal': goal}
+
+
 def render():
-    return {name: cue.finish() for name, cue in (awards() | buses() | arcade()).items()}
+    gestures = awards() | buses() | arcade() | comet()
+    effects = {name: cue.finish() for name, cue in gestures.items()}
+    return effects | {f'arcade-note{i}': pad(i) for i in range(4)}

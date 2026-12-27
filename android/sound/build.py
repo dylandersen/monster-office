@@ -22,6 +22,7 @@ import soundfile as sf
 from scipy import signal
 
 import foley
+import neon
 import score
 import signals
 import voices
@@ -33,12 +34,15 @@ VOICES = {f'voice-{i}-{reaction}' for i in range(1, 5)
           for reaction in ('hello', 'ask', 'reply', 'joy', 'laugh', 'think')}
 FOLEY = set('paper back tick style craft floor lift tram applause party photo key pour bird water rain'.split())
 GAME = set(('start win chapter postmark coins hop-call hop-board hop-away hop-bump hop-win hint '
-            'arcade-hit arcade-score arcade-miss arcade-jump').split())
+            'arcade-hit arcade-score arcade-miss arcade-jump arcade-bonus arcade-launch arcade-goal').split())
+GAME.update(f'arcade-note{i}' for i in range(4))
 ALL = set(MUSIC) | VOICES | FOLEY | GAME
 
 # Music is measured over the whole piece. One-shots use their loudest
 # 150 ms. This keeps a short click from being boosted for its silent tail.
 LEVELS = {
+    'music-neon': -20.5, 'arcade-launch': -23, 'arcade-bonus': -22.5, 'arcade-goal': -21,
+    **{f'arcade-note{i}': -22 for i in range(4)},
     'music-night': -22.9, 'music-garden': -21.9, 'music-harbor': -21.6,
     'music-party': -21.3, 'music-focus': -21.5, 'music-puddlehop': -21.3,
     'tick': -26, 'back': -25, 'paper': -25, 'photo': -24, 'key': -29, 'style': -24,
@@ -145,6 +149,19 @@ def verify(name, data, expected=None):
         raise ValueError(f'{name}: stale asset or incorrect name')
     sec = len(x) / SR
     level = loudness(x, stereo)
+    if name == 'music-neon':
+        chart = list(neon.hits())
+        if (len(x) != 48 * SR or len(neon.CHART) != 24 or neon.STEP != SR//4 or
+                any(len(bar) != 8 for bar in neon.CHART) or len(chart) != 93 or
+                chart[0] != (2*SR, 0) or chart[-1] != (46*SR, 0)):
+            raise ValueError('Neon Quartet clock disagrees with the game chart')
+        for beat in range(4):
+            start = beat * SR//2
+            if np.max(abs(x[start:start+288])) < .04:
+                raise ValueError('Neon Quartet count-in is late')
+    if name.startswith('arcade-note'):
+        if len(x) > neon.STEP or np.max(abs(x[:96])) < .03:
+            raise ValueError(f'{name}: pad would be late or overlap another slot')
     if stereo:
         # The wrap is an ordinary sample transition, not a zero crossing.
         jump = np.max(abs(x[-1] - x[0]))

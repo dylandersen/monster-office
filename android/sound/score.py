@@ -3,6 +3,7 @@ from math import cos, pi, sin
 
 import numpy as np
 
+from neon import neon
 from ensemble import SR, beat, note, space
 
 
@@ -360,4 +361,4 @@ def garden():
     return b.mix()
 
 
-TRACKS = {fn.__name__: fn for fn in (studio, focus, puddlehop, harbor, party, night, cafe, garden)}
+TRACKS = {fn.__name__: fn for fn in (studio, focus, puddlehop, harbor, party, night, cafe, garden, neon)}
