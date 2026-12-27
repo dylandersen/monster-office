@@ -30,16 +30,19 @@ fun OfficePanel(d:Desk,full:Boolean){
     val active=d.art.cast[d.selected]
     val floor=d.art.floors.getOrNull(level)
     val cast=remember(level,d.revision){
-        d.art.floors.flatMapIndexed{i,f->if(level<0 || i==level)f.seats.mapNotNull{d.art.cast[it.who]} else emptyList()}
+        d.art.floors.flatMapIndexed{i,f->if(i in Campus.floors(level))f.seats.mapNotNull{d.art.cast[it.who]} else emptyList()}
     }
-    var send by remember{mutableStateOf(false)}
+    var ticket by remember{mutableStateOf<Ticket?>(null)}
+    ticket?.let{Atlas(d,it){ticket=null}}
     var choose by remember{mutableStateOf(false)}
     Column(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         if(full){
             Text("Office",style=Head,color=Ink)
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                Chip("All",level<0){d.changeFloor(-1)}
-                d.art.floors.forEachIndexed{i,f->Chip(f.name,level==i){d.changeFloor(i)}}
+                Chip("Campus",level==Campus.BOTH,Mark.MAP){d.changeFloor(Campus.BOTH)}
+                Chip("HQ",level==Campus.HEADQUARTERS){d.changeFloor(Campus.HEADQUARTERS)}
+                Chip("Lantern House",level==Campus.LANTERN,Mark.TRAIN){d.changeFloor(Campus.LANTERN)}
+                Chip("Floors",false,Mark.LIFT){ticket=Ticket.VIEW}
             }
         }
         if(d.editing){
@@ -59,7 +62,7 @@ fun OfficePanel(d:Desk,full:Boolean){
             Row(verticalAlignment=Alignment.CenterVertically){
                 if(active!=null)Text(active.name,style=Head,color=Ink,
                     modifier=Modifier.weight(1f).clickable(role=Role.Button){d.teammate(active.id)})
-                else Text(if(floor==null)"All floors" else floor.name,style=Subhead,modifier=Modifier.weight(1f))
+                else Text(floorName(d,level),style=Subhead,modifier=Modifier.weight(1f))
                 if(floor!=null){
                     if(active!=null)Box{
                         TextButton(onClick={choose=true}){Text("Activity",style=Tag)}
@@ -76,15 +79,8 @@ fun OfficePanel(d:Desk,full:Boolean){
             Text(d.note.ifBlank{active?.line?:"Choose a floor or tap a friend to visit."},style=Caption,color=Muted)
             if(active!=null && floor!=null)Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 FoldButton(if(active.trick.isEmpty())"Cheer" else "Perform",Modifier.weight(1f),small=true){d.action{cheer()}}
-                Box(Modifier.weight(1f)){
-                    FoldButton("Travel",mark=Mark.LIFT,background=Mint,small=true){send=true}
-                    DropdownMenu(expanded=send,onDismissRequest={send=false}){
-                        d.art.floors.forEachIndexed{i,dest->
-                            if(i!=level)DropdownMenuItem(text={Text("Move to "+dest.name)},onClick={send=false;d.action{send(i)}})
-                        }
-                    }
-                }
-                FoldButton("Follow",Modifier.weight(1f),background=Mint,small=true){d.action{tour()}}
+                FoldButton("Travel",Modifier.weight(1f),mark=Mark.TRAIN,background=Mint,small=true){ticket=Ticket.TRANSFER}
+                FoldButton("Follow",Modifier.weight(1f),background=Mint,small=true){ticket=Ticket.ROUND_TRIP}
             }
             if(floor!=null){
                 if(full)Marker("Team scenes")
@@ -137,7 +133,7 @@ fun SettingsPage(d:Desk){
         Paper{
             Text("How to play",style=Subhead)
             Text("Open your mail to help a friend. Choose two teammates, play a puzzle and collect buttons. Upgrade a station with materials from its jobs. Three stars reward careful play.",style=Reading)
-            Text("In the office, drag to pan and pinch to zoom. Tap a monster for a close-up. Follow a visitor or use Travel to change their seat. You can also use 0 for the tower, number keys for floors and + or − to zoom.",style=Reading)
+            Text("In the office, drag to pan and pinch to zoom. Tap a monster for a close-up. Follow a round trip or use Travel to move a friend to a new seat. Trips across the bay take the sky tram. Use 0 for campus, 1 to 8 for floors and + or − to zoom.",style=Reading)
             Text("Progress and rooms are saved on this device. Photos go to Pictures / Monster Office.",style=Caption,color=Muted)
         }
     }

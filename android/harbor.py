@@ -385,8 +385,9 @@ for side in (-1,1):
     rounded(teal,side*1.91,1.825,-.123,1.128,.582,2.639)
     rounded(jade,side*2.283,2.119,.06,.376,1.324,2.26)
     for j in (-1,1):coin(honey,side*(2.09+.35*j),.98,1.933,.266)
-box(jade,0,2.873,-1.791,4.981,2.82,.18)
-for i in (-1,0,1):
+# Clear center gate. The sliding glass is articulated by the renderer.
+for i in (-1,1):
+    box(jade,1.67*i,2.873,-1.791,1.72,2.82,.18)
     rounded(foam,i*1.59,2.98,-1.668,1.416,1.981,.143)
     box(ivory,i*1.59,3.853,-1.573,1.035,.082,.059)
 rounded(white,0,4.332,0,5.893,.351,4.007)

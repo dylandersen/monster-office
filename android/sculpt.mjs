@@ -1,3 +1,6 @@
+import {openKit} from './kit.mjs';
+import {bakeHarbor} from './harbor.mjs';
+import {bakeActing} from './harbor-scenes.mjs';
 import {catalogFiles} from './furniture.mjs';
 import {createHash} from 'node:crypto';
 import {bakeBreaks} from './breaks.mjs';
@@ -114,7 +117,9 @@ for(const {id,name,description,colors,face,trick,family} of monsterList) {
   fitActor(small,id);
   cast.push({id,name,description,trick,family,compact:geometry(small.body.geometry),mesh:geometry(g),scale:a.scale,base:b.min.y,h:s.y,w:s.x/2,eye:(95.3-face[1])*.02,cx:(face[0]-50)*.02,rgb:new Color(colors[1]).toArray()});
 }
-catalogFiles(out,geometry);
+const shadow=geometry(new PlaneGeometry(1,1));
+const kit=openKit('harbor',geometry);
+catalogFiles(out,geometry,kit,shadow);
 const floors=levels.map((name,index)=>{
   const room=floorRoom(index), scene=new Scene(), groups=new Map();
   furnish(scene,[],true,index,index<levels.length-1);
@@ -160,8 +165,10 @@ const dancers=[...troupe.cast.keys()].map(index=>{
 });
 write('dance.json',{start:troupe.start,finish:troupe.finish,dancers});
 bakeBreaks(out,geometry);
-const shadow=geometry(new PlaneGeometry(1,1));
-write('office.json',{meshes,cast,floors,box,ball,shadow});
+floors.push(...bakeHarbor(out,kit,shadow,bakeActing(choreography,player)));
+const residents=floors.flatMap(f=>f.seats.filter(s=>s.id).map(s=>s.id));
+if(residents.length!==cast.length || !cast.every(m=>residents.includes(m.id)))throw Error('Invalid seating plan');
+write('office.json',{meshes,cast,floors,box,ball,shadow,skycar:kit.solid('skycar'),dock:kit.solid('dock')});
 
 // Plain data so the JVM regression can exercise actual room geometry without Android.
 writeFileSync('app/build/loft.tsv',floors[1].items.map(o=>[o.id,o.type,o.x,o.z,o.w,o.d,o.turn*Math.PI/4].join('\t')).join('\n'));

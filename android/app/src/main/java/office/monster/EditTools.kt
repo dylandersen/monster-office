@@ -190,7 +190,7 @@ fun Transfer(d:Desk){
     var importing by remember{mutableStateOf(false)}
     Paper{
         Text("Room layouts",style=Subhead)
-        Text("Save all rooms here or export the five headquarters floors for the web office. Layouts include furniture and friends. Your career is saved separately.",style=Caption,color=Muted)
+        Text("Save all eight floors with furniture and friends. A web export includes only the five headquarters floors and skips Android-exclusive decorations. Career progress stays on this device.",style=Caption,color=Muted)
         FoldButton("Save all rooms",background=Mint,small=true){d.export(false)}
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             FoldButton("Web export",Modifier.weight(1f),background=Sand,small=true){d.export(true)}

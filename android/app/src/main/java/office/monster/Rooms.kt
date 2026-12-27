@@ -51,7 +51,7 @@ fun Floor.placeNear(item:Item,point:Point=item.at):Item?{
 data class Tint(val hex:Int,val linear:FloatArray)
 data class Anchor(val at:Point,val height:Float,val angle:Float,val meeting:Boolean,val desk:Boolean)
 data class Spec(val type:String,val label:String,val w:Float,val d:Float,val h:Float,val finish:String,
-                val styles:List<String>,val anchors:List<Anchor>){
+                val styles:List<String>,val anchors:List<Anchor>,val native:Boolean=false){
     fun style(id:Int)=when(type){
         "desk"->listOf(2,1,0)[id%3]
         "plant"->if(id%3==0)1 else 0
@@ -121,7 +121,7 @@ class Rooms(data:JSONObject,scene:JSONObject){
         Spec(k,s.getString("label"),s.n("w"),s.n("d"),s.n("h"),s.getString("finish"),
             s.getJSONArray("styles").strings(),s.getJSONArray("seats").mapObjects{a->
                 Anchor(Point(a.n("x"),a.n("z")),a.n("y"),a.n("yaw"),a.optBoolean("meeting"),a.optBoolean("desk"))
-            })
+            },s.optBoolean("native"))
     }
     val states=data.getJSONArray("states").strings()
     val finishes=data.getJSONObject("finishes").let{all->
@@ -215,10 +215,11 @@ class Rooms(data:JSONObject,scene:JSONObject){
         }
         return Floor(names[index],items,slots,events[index])
     }
-    fun write(floor:Floor):JSONObject{
+    fun write(floor:Floor,web:Boolean=false):JSONObject{
         fun point(p:Point)=JSONObject().put("x",p.x.toDouble()).put("z",p.z.toDouble())
         val items=JSONArray();val people=JSONArray()
         for(item in floor.items){
+            if(web && types.getValue(item.type).native)continue
             val o=point(item.at).put("id",item.key).put("type",item.type).put("turn",item.turn).put("finish",item.finish)
             if(types.getValue(item.type).styles.isNotEmpty())o.put("style",item.style)
             items.put(o)
@@ -233,7 +234,7 @@ class Rooms(data:JSONObject,scene:JSONObject){
     }
     fun encode(rooms:List<Floor>,web:Boolean=false):String{
         val floors=JSONArray()
-        rooms.take(if(web)5 else count).forEach{floors.put(write(it))}
+        rooms.take(if(web)5 else count).forEach{floors.put(write(it,web))}
         return JSONObject().put("version",if(web)6 else 7).put("rooms",floors).toString()
     }
     fun legacy(old:Map<String,*>):List<Floor>{

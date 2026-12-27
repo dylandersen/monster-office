@@ -29,7 +29,7 @@ function furnishLocal(objects, geometry){
   return records;
 }
 
-export function catalogFiles(out,geometry){
+export function catalogFiles(out,geometry,kit,shadow){
   const finishes=Object.fromEntries(Object.entries(palette).map(([name,c])=>[name,[c,...new Color(c).toArray()]]));
   const blueBias=new Color(1).b;
   palette.blackMask=0x000001;
@@ -69,6 +69,9 @@ export function catalogFiles(out,geometry){
     }
   }
   delete palette.blackMask;delete palette.whiteMask;
+  for(const [name,model] of Object.entries(kit.models)){
+    if(model.spec)specs[name]=kit.prefab(out,name,shadow);
+  }
   writeFileSync(out+'catalog.json',JSON.stringify({finishes,specs,states}));
   // Real web exports for native import and schema regression tests.
   writeFileSync('app/build/loft-v5.json',JSON.stringify(starter()));

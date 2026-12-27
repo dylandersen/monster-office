@@ -66,6 +66,35 @@ class RoomsTest {
         assertTrue(restored.seats.none{it.standing})
         assertEquals(people(start),people(restored))
     }
+    @Test fun oldFiveFloorCampusGrowsWithoutCloningAnInvitedResident(){
+        val originals=rooms.defaults()
+        assertEquals(8,originals.size)
+        assertEquals(60,originals.flatMap{people(it).keys}.distinct().size)
+        assertEquals(154,originals.sumOf{it.seats.size})
+        val guest=originals[6].seats.first().who
+        val seat=originals[1].seats.first{it.who==""}
+        seat.who=guest
+        seat.state="celebrating"
+        val old=rooms.encode(originals.take(5))
+        val result=rooms.decode(old)
+        assertEquals(8,result.size)
+        assertEquals(rooms.encode(originals.take(5)),rooms.encode(result.take(5)))
+        assertEquals("celebrating",people(result[1])[guest])
+        assertFalse(guest in people(result[6]))
+        assertEquals(60,result.sumOf{people(it).size})
+    }
+    @Test fun webExportOmitsExclusiveNonSeatingPiecesOnly(){
+        val type=rooms.types.getValue("signal")
+        assertTrue(type.native && type.anchors.isEmpty())
+        val initial=rooms.defaults().toMutableList()
+        val old=people(initial[1])
+        val art=initial[1].placeNear(type.create(95684,Point(0f,0f)))!!
+        initial[1]=rooms.rearrange(initial[1],initial[1].items+art)
+        val web=rooms.decode(rooms.encode(initial,true))
+        assertEquals(old,people(web[1]))
+        assertFalse(web[1].items.any{it.type==type.type})
+        assertEquals(art.copy(origin=art.at),rooms.decode(rooms.encode(initial))[1].items.last())
+    }
     @Test fun fitsCrossingRugsNotWallsAndMalformedFilesCannotOverwrite(){
         val a=rooms.types.getValue("desk").create(4,Point(0f,0f),turn=1)
         val b=rooms.types.getValue("rug").create(5,Point(0f,0f))

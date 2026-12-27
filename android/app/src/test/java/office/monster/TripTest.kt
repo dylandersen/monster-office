@@ -1,5 +1,6 @@
 package office.monster
 
+import kotlin.math.abs
 import org.junit.Test
 import org.junit.Assert.*
 
@@ -50,24 +51,40 @@ class TripTest {
             return Floor("sample",items,seats)
         }
         val floors=java.io.File("build/routes.tsv").readText().split("\n\n").map(::load)
+        val failures=buildList{
+            for((i,f) in floors.withIndex())for(s in f.seats.filter{it.who!=""})for(stairs in listOf(false,true)){
+                if(f.walk(s,Campus.port(i),stairs).isEmpty())add("$i ${s.who} stairs=$stairs")
+            }
+        }
+        assertTrue(failures.toString(),failures.isEmpty())
         var count=0
         for((i,f) in floors.withIndex())for(s in f.seats.filter{it.who!=""}){
             for(dest in floors.indices.filter{it!=i}){
                 val trip=checkNotNull(plan(floors,i,dest,s.who)){"No path from "+s.who+" on "+i+" to "+dest}
-                assertEquals(trip.dest.at,trip.point(trip.finish))
-                assertEquals(1f,trip.door(i,trip.up),.0001f)
+                assertEquals(Campus.world(trip.dest.at,dest),trip.point(trip.finish))
+                assertEquals(if(trip.tram && Campus.platform(i)==i)0f else 1f,trip.door(i,trip.up),.0001f)
                 assertEquals(0f,trip.door(dest,trip.up),.0001f)
                 val length=(trip.finish*30).toInt()
-                var last=s.at
+                var last=Campus.world(s.at,i)
+                var floor=Campus.local(i).toFloat()
+                if(trip.tram){
+                    assertTrue(trip.gate(trip.sail-1.5f)>.9f)
+                    assertEquals(0f,trip.gate((trip.land+trip.sail)*.5f),.001f)
+                    assertEquals(58.5f,trip.point((trip.land+trip.sail)*.5f).x,.001f)
+                    assertFalse(trip.walking(trip.sail+.002f))
+                }
                 for(j in 0..length){
                     val x=trip.point(j/30f)
+                    val h=trip.level(j/30f)
+                    assertTrue(abs(h-floor)<.058f)
+                    floor=h
                     assertTrue(x.distance(last)<.28f)
                     last=x
                 }
                 count++
             }
         }
-        assertEquals(160,count)
+        assertEquals(420,count)
     }
     @Test fun stairsClimbAndDescend(){
         for(start in 0..1){

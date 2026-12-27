@@ -107,23 +107,17 @@ import java.time.LocalDate
 @Composable private fun FloorPill(d:Desk){
     var list by remember{mutableStateOf(false)}
     Box{
-        Row(Modifier.clip(CircleShape).background(Cream).clickable(role=Role.Button){list=true}
+        Row(Modifier.heightIn(min=48.dp).clip(CircleShape).background(Cream).clickable(role=Role.Button){list=true}
             .padding(start=12.dp,end=16.dp,top=10.dp,bottom=10.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
             Stamp(Mark.LIFT,21.dp,Moss)
-            Text(if(d.level<0)"All floors" else d.art.floors[d.level].name,style=Label,color=Ink)
+            Text(floorName(d,d.level),style=Label,color=Ink)
             Canvas(Modifier.size(10.dp)){
                 drawPath(Path().apply{moveTo(0f,size.height*.28f);lineTo(size.width,size.height*.28f)
                     lineTo(size.width*.5f,size.height*.85f);close()},Moss)
             }
         }
-        DropdownMenu(expanded=list,onDismissRequest={list=false}){
-            for(i in -1..d.art.floors.lastIndex){
-                DropdownMenuItem(text={Text(if(i<0)"All floors" else "${i+1}   ${d.art.floors[i].name}",style=Label)},
-                    leadingIcon={Stamp(if(i<0)Mark.BUILDING else Trade.entries[i].mark,24.dp,painted=true)},
-                    onClick={list=false;d.changeFloor(i)})
-            }
-        }
+        if(list)Atlas(d,Ticket.VIEW){list=false}
     }
 }
 
