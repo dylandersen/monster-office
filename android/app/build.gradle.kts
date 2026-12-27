@@ -1,0 +1,31 @@
+plugins {
+    id("com.android.application") version "9.5.3"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
+}
+android {
+    namespace = "office.monster"
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    defaultConfig {
+        applicationId = "office.monster"
+        minSdk = 29
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.4.0"
+    }
+    buildFeatures { compose = true }
+    sourceSets["main"].assets.srcDir("build/clay")
+}
+val makeClay by tasks.registering(Exec::class) {
+    workingDir(rootDir)
+    commandLine("node", "sculpt.mjs")
+    inputs.files(fileTree("../..") { include("3d/*.js", "3d/models/**/*.glb", "avatar/*.js", "office/*.js", "android/sculpt.mjs") })
+    outputs.dir(layout.buildDirectory.dir("clay"))
+}
+tasks.named("preBuild") { dependsOn(makeClay) }
+dependencies {
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.compose.material3:material3:1.5.0")
+    implementation("androidx.compose.foundation:foundation:1.13.0")
+    implementation("androidx.window:window:1.5.1")
+    testImplementation("junit:junit:4.13.2")
+}
