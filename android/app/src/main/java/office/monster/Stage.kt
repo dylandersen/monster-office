@@ -8,7 +8,7 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.*
 
-private const val rise=11f
+private const val rise=13.2f
 private val white=floatArrayOf(1f,1f,1f)
 private val pine=floatArrayOf(.025f,.13f,.12f)
 private val brass=floatArrayOf(.91f,.48f,.12f)
@@ -214,10 +214,6 @@ class Stage(val art:Art,val report:(String,Int,String)->Unit):GLSurfaceView.Rend
             draw(p.id,p.color,if(shadows)2 else 0)
         }
         glDisable(GL_BLEND);glDepthMask(true)
-        part(box,pine,35.4f,y-.34f,10f,5f,.68f,5f)
-        part(box,pine,35.4f,y+2.5f,7.7f,5f,5f,.3f)
-        for(s in listOf(-1,1))part(box,brass,35.4f+s*2.28f,y+2.5f,12f,.28f,5f,.3f)
-        part(box,pine,35.4f,y+4.8f,10f,5f,.5f,5f)
     }
     private fun actor(m:Monster,p:Point,y:Float,angle:Float,scale:Float,walking:Boolean,desk:Boolean){
         val seed=m.id.hashCode()%83*.37f

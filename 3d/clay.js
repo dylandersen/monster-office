@@ -4,6 +4,7 @@ import {
 import { loadModel } from './model-source.js';
 import { AvatarMotion } from './motion.js';
 
+import { acting } from './acting.js';
 const loader = new GLTFLoader();
 const templates = new Map();
 
@@ -56,6 +57,7 @@ function batch({ scene, animations }) {
 }
 
 const vertexShader = `
+  ${acting}
   attribute vec4 pigment;
   uniform vec2 opening;
   uniform float pivot;
@@ -69,6 +71,7 @@ const vertexShader = `
       p.y = pivot + (p.y - pivot) * scale;
       n.y /= max(scale, .12);
     }
+    perform(p,n,pigment.a);
     clay = position;
     surface = normalMatrix * n;
     tint = pigment.rgb;
@@ -130,17 +133,38 @@ export async function createActor(id, small = false) {
     if (node.userData.motion === 'bounce') hopper = node;
   });
   const opening = new Vector2(1, 1);
+  if(!geometry.boundingBox)geometry.computeBoundingBox();
+  const {min,max}=geometry.boundingBox;
+  const pivot=eyes.left.position.y;
+  const spine=new Float32Array(4), facePose=new Float32Array([pivot,0,0,0]);
+  const proportions=[min.y,max.y-min.y,(max.x-min.x)*.5,(eyes.left.position.x+eyes.right.position.x)*.5];
+  const seed=[...id].reduce((a,c)=>a+c.charCodeAt(0),0);
+  let clock=seed*.13;
   const material = new ShaderMaterial({
     vertexShader, fragmentShader,
     defines: small ? { SMALL: 1 } : {},
-    uniforms: { opening: { value: opening }, pivot: { value: eyes.left.position.y } },
+    uniforms: {spine:{value:spine},facePose:{value:facePose},proportions:{value:proportions},opening: { value: opening }, pivot: { value: eyes.left.position.y } },
   });
   const mesh = new Mesh(geometry, material);
   eyes.left.parent.add(mesh);
   const motion = new AvatarMotion(model, animations);
   return {
     model, motion, hopper, bounds,
+    spine,facePose,
     update(dt) {
+      clock+=dt;
+      const t=clock*(.84+seed%8*.045), state=this.routineState??this.state;
+      const wave=Math.sin(t*2.6);
+      const read=state==='reading', think=state==='thinking', work=state==='working';
+      const glance=read?Math.sin(t*3.5):Math.tanh(3*Math.sin(t*.96));
+      const scale=this.body?.geometry===geometry ? .53:1;
+      spine[0]=(.052*wave+.036*glance)*scale;
+      spine[1]=(.04*Math.cos(t*2.6)+(work?.064:think?-.05:0))*scale;
+      spine[2]=(.13*glance+.042*wave)*scale;
+      spine[3]=scale*(.095*Math.sin(t*3.1-.76)+.038*Math.sin(t*6.2-.3));
+      facePose[1]=glance*.021;
+      facePose[2]=think?.026:read||work?-.019:Math.cos(t*1.7)*.012;
+      facePose[3]=state==='celebrating'?.8+.26*wave:wave*.32;
       motion.update(dt);
       opening.set(eyes.left.scale.y, eyes.right.scale.y);
     },

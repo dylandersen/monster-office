@@ -173,7 +173,7 @@ function pose(arm, rig, seat, time, positions, normals, first) {
   const ca=Math.cos(angle), sa=Math.sin(angle);
   // A held object meets the middle of the sculpted palm, beyond the wrist.
   const wx=grip ? grip.x-.15*size*sa : seat.x+x*cos+z*sin;
-  const wy=grip ? grip.y : keyboardTop+pad*size+lift;
+  const wy=grip ? grip.y : keyboardTop+(seat.y-1.025)+pad*size+lift;
   const wz=grip ? grip.z-.15*size*ca : seat.z+z*cos-x*sin;
   // Express the animated shoulder in the wrist frame. Smoothstep weights bind
   // the ends exactly, with a soft bend outwards through the elbow. The palm
@@ -219,7 +219,7 @@ function upload(attr, length) {
 }
 
 export function createHands(scene) {
-  const slots=2*Object.keys(profiles).length;
+  const slots=128;
   const models=Object.values(shapes);
   const max=slots*Math.max(...models.map(m=>m.count));
   const order=new BufferAttribute(new Uint16Array(slots*Math.max(...models.map(m=>m.indices.length))),1);
@@ -249,6 +249,8 @@ export function createHands(scene) {
       }
       if (!mesh) {
         mesh=new Mesh(geometry,data.mesh.material.clone());
+        mesh.material.uniforms.spine.value=new Float32Array(4);
+        mesh.material.uniforms.facePose.value=new Float32Array(4);
         mesh.name='Keyboard hands';
         mesh.frustumCulled=false;
         scene.add(mesh);

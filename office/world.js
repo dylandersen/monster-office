@@ -10,6 +10,9 @@ import { fitActor, seatActor } from './seating.js';
 import { furnish } from './furniture.js';
 import { seatsFor, floorScale } from './layout.js';
 
+import {theater} from './theater.js';
+import {journey,tripPose} from './transit.js';
+import {levels,pitch as floorHeight} from './floors.js';
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 
 const home = { yaw: .44, pitch: .61, zoom: 1, x: 0, y: 0 };
@@ -88,9 +91,19 @@ function backdrop(renderer, scene, camera, pickup) {
         if(owner) return owner;
       }
     },
-    setLayout(items) {
+    setLayout(items,floor,building) {
       clear?.();
-      clear=furnish(room,items);
+      sun.castShadow=!building;
+      if(building){
+        const remove=building.map(({items},i)=>{
+          const row=new Group();
+          row.position.y=i*floorHeight;
+          room.add(row);
+          const dispose=furnish(row,items,true,i,i<building.length-1);
+          return ()=>{dispose();row.removeFromParent()};
+        });
+        clear=()=>remove.forEach(f=>f());
+      }else clear=furnish(room,items,true,floor);
       first=true;
     },
     dispose() {
@@ -119,6 +132,8 @@ export function createWorld(canvas, onProject, onError, onVisit) {
   let dirty = true, cameraChanged = true, disposed = false;
   let plan = [], seats = [], points = [], items, unit=1, halfSize=1;
   const loaded = new Map();
+  const show=theater(scene);
+  let floor=1,building,trip,rideTime=0,cycle=0,follow,photo,partyId,partyTime=0;
   const hands=createHands(scene);
   const life=officeLife(scene,canvas,screen,onVisit);
 
@@ -147,6 +162,13 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       extents.expandByPoint(new Vector3(x*floorScale,-.88,edge*floorScale).applyMatrix4(camera.matrixWorldInverse));
       if (z<0 || x<0) extents.expandByPoint(new Vector3(x*floorScale,x>18?4.2:6.76,(z<0?edge:7.1)*floorScale).applyMatrix4(camera.matrixWorldInverse));
     }
+    for(const z of [-5,13])for(const y of [-.8,5.7])
+      extents.expandByPoint(new Vector3(38,y,z).applyMatrix4(camera.matrixWorldInverse));
+    if(building){
+      const offset=(levels.length-1)*floorHeight;
+      const top=extents.clone().translate(new Vector3(0,Math.cos(view.pitch)*offset,0));
+      extents.union(top);
+    }
     const center = extents.getCenter(framingCenter);
     const size = extents.getSize(new Vector3());
     halfSize = Math.max(size.x/aspect, size.y)*.522;
@@ -158,7 +180,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
     camera.right = center.x+h*aspect+x;
     camera.updateProjectionMatrix();
     if(rebuild) {
-      room.setLayout(carried?.obj?.id?items.filter(o=>o.id!==carried.obj.id):items);
+      room.setLayout(carried?.obj?.id?items.filter(o=>o.id!==carried.obj.id):items,floor,building);
       rebuild=false;
     }
     room.capture();
@@ -168,10 +190,12 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       return {x,y,dx,dy,unit:s.meeting?unit*.72:unit};
     });
     for (const actor of crew.values()) level(actor);
-    onProject(points,zoom,screen,unit);
+    if(!building)onProject(points,zoom,screen,unit);
+    else {document.getElementById("loading").hidden=true;document.getElementById("scale").textContent=Math.round(zoom*100)+"%";}
     cameraChanged = false;
   }
   function level(actor) {
+    if(building){actor.model.visible=true;return}
     if(carried?.id===actor.id)return;
     const pt=points[actor.index];
     if(!pt)return;
@@ -216,50 +240,51 @@ export function createWorld(canvas, onProject, onError, onVisit) {
     actor.routineState=state;
     actor.motion.configure({state, inline:true, seated:true, animated:!paused, spin:false,bounce:false,blink:false});
   }
-  function load(id,small) {
-    if (loaded.has(id)) return;
+  const key=(p,i)=>building?i+':'+p.id:p.id;
+  function load(id,small,token=id) {
+    if (loaded.has(token)) return;
     const pending=createActor(id,small);
-    loaded.set(id,pending);
+    loaded.set(token,pending);
     pending.then(actor => {
-      loaded.delete(id);
-      const index=plan.findIndex(person=>person?.id===id);
+      loaded.delete(token);
+      const index=plan.findIndex((p,i)=>p && key(p,i)===token);
       if (index<0 || disposed) return actor.dispose();
       fitActor(actor,id);
       actor.small=small;
       place(actor,index,plan[index].state);
       actor.update(paused?0:.32+index*.63);
-      crew.get(id)?.dispose();
-      crew.set(id,actor);
+      crew.get(token)?.dispose();
+      crew.set(token,actor);
       scene.add(actor.model);
       if(!cameraChanged)level(actor);
       invalidate();
     }).catch(error=>{
-      if(loaded.get(id)===pending)loaded.delete(id);
+      if(loaded.get(token)===pending)loaded.delete(token);
       if (small && !crew.has(id) && plan.some(item=>item?.id===id)) onError(error);
     });
   }
   function populate(next,layout) {
-    life.populate(layout,next,plan);
+    if(!building)life.populate(layout,next,plan);
     if (items!==layout || plan.some(p=>p?.spot) || next.some(p=>p?.spot)) {
       items=layout;
-      seats=seatsFor(items,next);
+      seats=building?building.flatMap((r,i)=>seatsFor(r.items,r.people).map(s=>({...s,y:s.y+i*floorHeight}))):seatsFor(items,next);
       rebuild=true;
       cameraChanged=true;
     }
     plan=next;
     for (const [id,actor] of crew) {
-      if (!plan.some(p=>p?.id===id)) {
+      if (!plan.some((p,i)=>p && key(p,i)===id)) {
         actor.dispose();
         crew.delete(id);
       }
     }
     plan.forEach((p,i)=>{
       if(!p)return;
-      const actor=crew.get(p.id);
+      const actor=crew.get(key(p,i));
       if(actor) {
         place(actor,i,p.state);
         if(!cameraChanged)level(actor);
-      } else load(p.id,true);
+      } else load(p.id,true,key(p,i));
     });
     invalidate();
   }
@@ -332,19 +357,52 @@ export function createWorld(canvas, onProject, onError, onVisit) {
     catch (error) { onError(error); }
   }
 
+  function setFloor(index,rooms){
+    life.reset();trip=null;rideTime=0;follow=null;partyId=null;
+    building=index<0?rooms:null;floor=index;items=null;
+    Object.assign(view,home,building?{pitch:.225,yaw:.19}:null);
+    const next=building?{items:[],people:rooms.flatMap(r=>r.people)}:rooms[index];
+    populate(next.people,next.items);
+    if(building)startRide();
+    aim();
+  }
+  function startRide(){
+    const start=cycle++%building.length;
+    for(let j=0;j<building.length;j++){
+      const from=(start+j)%building.length,to=(from+1)%building.length;
+      const r=building[from];
+      for(let k=1;k<=r.people.length;k++){
+        const index=(r.people.length-k+cycle-1)%r.people.length;
+        if(!r.people[index] || r.people[index].spot)continue;
+        trip=journey(building,from,index,to,cycle%2===0);
+        if(trip){
+          trip.actor=index+building.slice(0,from).reduce((sum,r)=>sum+r.people.length,0);
+          rideTime=0;
+          return;
+        }
+      }
+    }
+  }
+
   function render(now) {
     const dt = !paused && lastTime ? Math.min((now-lastTime)/1000,.064) : 0;
     lastTime = now;
     elapsed += dt;
     if (cameraChanged) updateCamera();
-    life.tick(dt,plan,carried);
+    if(!building)life.tick(dt,plan,carried);
+    if(trip && (rideTime+=dt)>trip.duration){trip=null;startRide()}
+    const passenger=trip && tripPose(trip,rideTime);
+    show.begin();
+    show.lift(building?.length??1,passenger,elapsed);
+    if(partyId && (partyTime+=dt)>4.6)partyId=null;
     hands.begin();
     if(carried)movingHands.begin();
     for (const actor of crew.values()) {
       let seat=seats[actor.index];
       const rider=carried?.obj?.id===seat.owner;
       const lifted=carried?.id===actor.id;
-      const moving=!!life.location(actor.index);
+      const visitor=trip?.actor===actor.index;
+      const moving=visitor || !!life.location(actor.index);
       if(moving) {
         actor.model.visible=true;
       } else if(actor.wasMoving) level(actor);
@@ -356,13 +414,24 @@ export function createWorld(canvas, onProject, onError, onVisit) {
         seat=lifted?carried.seat:{...seat,x:seat.x+carried.x,z:seat.z+carried.z};
       }
       actor.model.rotation.set(0,0,0);
-      if(!lifted) seat=life.pose(actor,seat);
+      if(visitor)seat=passenger;
+      else if(!lifted && !building) seat=life.pose(actor,seat);
       seatActor(actor,seat,dt);
-      if(!lifted) life.animate(actor);
-      if(seat.desk || seat.grips) (rider?movingHands:hands).add(actor,seat,elapsed+actor.index*.74);
+      if(!lifted && !building) life.animate(actor);
+      if(!lifted && (seat.walking || (!building && moving && !seat.atStop && !seat.falling && seat.y<.19))) show.walk(actor,seat,elapsed);
+      if(visitor && seat.kind==='visit')show.party(actor,seat.phase);
+      else if(!building && partyId===actor.id)show.party(actor,partyTime);
+      if(follow===actor.id && moving && dt){
+        const [px,py]=screen(seat.x,seat.y+.81,seat.z);
+        if(Math.hypot(px-width/2,py-height/2)>3) {
+          view.x+=(px-width/2)/unit*.32;view.y-=(py-height/2)/unit*.32;aim();
+        }
+      }
+      if(partyId!==actor.id && (seat.desk || seat.grips)) (rider?movingHands:hands).add(actor,seat,elapsed+actor.index*.74);
     }
-    hands.end();
+    hands.end();show.end();
     renderer.render(scene,camera);
+    if(photo){photo(canvas);photo=null}
     if(carried) {
       if(carried.temp)seatActor(carried.temp,carried.seat,dt);
       movingHands.end();
@@ -372,11 +441,18 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       renderer.autoClear=true;
     }
     dirty = false;
-    if (!paused && crew.size) schedule();
+    if (!paused && (crew.size||building)) schedule();
   }
 
   return {
-    populate, grab, moveTo, release,
+    populate, grab, moveTo, release,setFloor,
+    photograph(fn){photo=fn;invalidate()},
+    celebrate(id){partyId=id;partyTime=0;invalidate()},
+    follow(id){follow=id},
+    floorAt(x,y){
+      const centers=levels.map((_,i)=>screen(6,i*floorHeight+1,0)[1]);
+      return centers.indexOf(centers.reduce((a,b)=>Math.abs(a-y)<Math.abs(b-y)?a:b));
+    },
     resize,
     dispose() {
       disposed = true;
@@ -388,7 +464,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       canvas.removeEventListener('webglcontextrestored', aim);
       for (const actor of crew.values()) actor.dispose();
       crew.clear();
-      life.dispose(); room.dispose(); hands.dispose();
+      show.dispose();life.dispose(); room.dispose(); hands.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },
@@ -399,7 +475,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       // Keep a paused pose frozen even as the camera changes.
       invalidate();
     },
-    reset() { Object.assign(view,home); aim(); },
+    reset() { follow=null;Object.assign(view,home,building?{pitch:.225,yaw:.19}:null); aim(); },
     turn(dx,dy) {
       view.yaw = clamp(view.yaw+dx, -.14, 1.17);
       view.pitch = clamp(view.pitch+dy, .25, 1.13);
@@ -408,7 +484,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
     ground,screen,
     pick(x,y) {
       ray.setFromCamera({x:2*x/width-1,y:1-2*y/height},camera);
-      return room.pick(ray);
+      return !building && room.pick(ray);
     },
 
     findSeat(point,id){return life.seek(point,id,plan);},
@@ -430,6 +506,7 @@ export function createWorld(canvas, onProject, onError, onVisit) {
       aim();
     },
     pan(dx,dy) {
+      follow=null;
       view.x=clamp(view.x-dx/unit,-40,40);
       view.y=clamp(view.y+dy/unit,-40,40);
       aim();

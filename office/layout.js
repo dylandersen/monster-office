@@ -12,6 +12,7 @@ export const palette = {
 };
 export const colors = Object.values(palette);
 export const catalog = {
+  patisserie:['Pastry counter',10.4,4.5,3.96,'pine'],
   desk:    ['Workstation',3.96,3.52,1.16,'oak'],
   sofa:    ['Sofa',5.48,2.78,1,'clay'],
   plant:   ['Floor plant',2,2,1.54,'ivory'],

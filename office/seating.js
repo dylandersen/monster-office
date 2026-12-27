@@ -24,7 +24,7 @@ export function seatActor(actor,seat,time) {
   const {model,body,bottom}=actor;
   model.scale.setScalar(actor.scale*(seat.meeting?(actor.id==='orbit'?.68:.72):1));
   if(seat.width) model.scale.set(actor.scale*seat.width,actor.scale*seat.height,actor.scale*seat.width);
-  const shift=actor.id==='orbit' && !seat.desk ? (seat.meeting?.10:.2) : 0;
+  const shift=actor.id==='orbit' && !seat.desk ? (seat.meeting?.10:.27) : 0;
   model.position.set(seat.x+Math.sin(seat.yaw)*shift,seat.y,seat.z+Math.cos(seat.yaw)*shift);
   model.rotation.y=seat.yaw;
   if(actor.state==='listening') actor.headset??=headphones(actor);

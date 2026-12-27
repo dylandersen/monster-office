@@ -4,8 +4,11 @@ import { picker } from './picker.js';
 import { supportAt } from './drop.js';
 import { thumbnails } from './thumbnails.js';
 
+import {levels,restore,floorRoom} from './floors.js';
 const $ = id => document.getElementById(id);
 const icons = {
+  cheer:'M12 3l3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1z',
+  photo:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   chevron:'M6 9l6 6 6-6', check:'M5 12l4 4L19 6',
   working:'M4 5h16v12H4zM2 20h20M8 10l2 2-2 2m5 0h3',
   thinking:'M9 17c0-3-4-3-4-8a7 7 0 0 1 14 0c0 5-4 5-4 8zM10 21h4M12 17v-5m-2-2 2 2 2-2',
@@ -70,6 +73,49 @@ try {
     }
   }
 } catch { /* The application also works from a file without browser storage. */ }
+const archive='monster-office.hq.v6';
+let data;
+try {data=JSON.parse(localStorage.getItem(archive))} catch {}
+let rooms=restore(data,room,r=>valid(r,monsters)),currentFloor=1;
+room=rooms[currentFloor];
+const query=new URLSearchParams(window.location.search);
+const floorButtons=['HQ',...levels].map((title,i)=>{
+  const button=document.createElement('button');
+  button.textContent=title;
+  button.title=title+' ('+i+')';
+  button.setAttribute('aria-pressed',String(i===2));
+  button.onclick=()=>switchFloor(i-1);
+  $('floors').append(button);
+  return button;
+});
+function persist(){
+  try {
+    localStorage.setItem(archive,JSON.stringify({version:6,rooms}));
+    localStorage.setItem(store,JSON.stringify(rooms[1]));
+  }catch{}
+}
+function switchFloor(index){
+  if(drag || index>=levels.length || index< -1 || (index<0 && !world))return;
+  const tower=index<0;
+  choose();closeEditor();visits.clear();
+  undo.length=redo.length=0;
+  currentFloor=index;
+  document.body.classList.toggle('tower',tower);
+  document.body.dataset.floor=index;
+  $('space').querySelector('h1').textContent=tower?'Headquarters':index===1?'The loft':levels[index];
+  floorButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index+1)));
+  if(!tower){
+    room=rooms[index];items=room.items;plan=room.people;
+    seats=seatsFor(items,plan);positions=[];rebuildTargets();refresh();
+    if(illustrated)resizeFlat();
+  }else{
+    $('count').textContent=rooms.reduce((n,r)=>n+r.people.filter(Boolean).length,0)+' teammates';
+  }
+  $('tour').value='';syncTour();
+  world?.setFloor(index,rooms);
+  if(!preference.matches)$('scene').animate?.([{transform:tower?'scale(1.12)':'scale(.78)',opacity:.4},{transform:'scale(1)',opacity:1}],{duration:480,easing:'cubic-bezier(.2,.8,.2,1)'});
+  message(tower?'Select a floor to visit':undefined);
+}
 let items=room.items,plan=room.people,seats=seatsFor(items,plan);
 let editing=false, activeItem, screen, unit;
 const editor=$('editor');
@@ -137,7 +183,7 @@ function rebuildTargets(){
   });
 }
 rebuildTargets();
-const tiles=Object.entries(catalog).map(([type,[name]])=>{
+const tiles=Object.entries(catalog).filter(([id])=>thumbnails[id]).map(([type,[name]])=>{
   const card=document.createElement('button');
   card.className='tile';
   card.dataset.kind=type;
@@ -234,7 +280,8 @@ function commit(next,text,record=true) {
     positions=[];
     rebuildTargets();
   }
-  try { localStorage.setItem(store,JSON.stringify(room)); } catch { /* Session only. */ }
+  rooms[currentFloor]=room;
+  persist();
   choose();
   if(illustrated) resizeFlat();
   else world?.populate(plan,items);
@@ -331,7 +378,7 @@ $('move').onclick=() => choose(plan[inspect].id,true);
 $('remove').onclick=() => remove(inspect);
 $('undo').onclick=() => { if(undo.length){redo.push(room);commit(undo.pop(),'Change undone',false);} };
 $('redo').onclick=() => { if(redo.length){undo.push(room);commit(redo.pop(),'Change restored',false);} };
-$('reset').onclick=()=>{commit(starter(),'Starter layout restored');fitRoom();};
+$('reset').onclick=()=>{commit(floorRoom(currentFloor),'Starter layout restored');fitRoom();};
 $('team').onchange=e=>{
   const scene=e.target.value, title=e.target.selectedOptions[0].textContent;
   e.target.selectedIndex=0;
@@ -342,7 +389,20 @@ $('team').onchange=e=>{
   if(editing)switchTab(false);
   fitRoom();
 };
+$('photo').onclick=()=>world?.photograph(canvas=>{
+  const image=document.createElement('canvas');
+  image.width=canvas.width;image.height=canvas.height;
+  const ctx=image.getContext('2d');
+  ctx.fillStyle='#e6f1e7';ctx.fillRect(0,0,image.width,image.height);ctx.drawImage(canvas,0,0);
+  const a=document.createElement('a');
+  a.download='monster-office-'+(levels[currentFloor]??'HQ')+'.png';a.href=image.toDataURL();a.click();
+});
+$('cheer').onclick=()=>{
+  const id=plan[inspect].id;
+  $('look').click();pause(false);world?.celebrate(id);
+};
 $('look').onclick=()=>{
+  world?.follow(plan[inspect].id);
   const seat=seats[visibleIndex(inspect)];
   choose();
   world?.focus({...seat,y:seat.y+.54},5);
@@ -350,7 +410,7 @@ $('look').onclick=()=>{
 $('labels').onclick=() => $('labels').setAttribute('aria-pressed',String(document.body.classList.toggle('labels')));
 $('save').onclick=()=>{
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(room,null,2)],{type:'application/json'}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({version:6,rooms},null,2)],{type:'application/json'}));
   a.download='monster-office-layout.json';
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
@@ -361,8 +421,10 @@ $('import').onchange=async e=>{
   if (!file) return;
   try {
     const next=JSON.parse(await file.text());
-    if(!valid(next,monsters))throw Error();
-    commit(next,'Layout loaded');
+    if(next?.version===6 && Array.isArray(next.rooms) && next.rooms.length===levels.length && next.rooms.every(r=>valid(r,monsters)))rooms=next.rooms;
+    else if(valid(next,monsters))rooms[1]=next;
+    else throw Error();
+    switchFloor(1);persist();message('Layout loaded');
     fitRoom();
   } catch { message('Choose a valid Monster Office layout'); }
   e.target.value='';
@@ -741,7 +803,10 @@ function end(e, cancelled=false, keepTouches=false) {
   drag=undefined;
   if (!started) {
     if (!cancelled && source===viewport) {
-      if(obj) edit(obj.id);
+      if(currentFloor<0){
+        const rect=viewport.getBoundingClientRect();
+        switchFloor(world.floorAt(e.clientX-rect.left,e.clientY-rect.top));
+      }else if(obj) edit(obj.id);
       else choose();
     }
     return;
@@ -777,6 +842,8 @@ document.addEventListener('keydown',e => {
     choose();
   }
   if (e.target.matches('input,select')) return;
+  if(!e.ctrlKey&&!e.metaKey&&/^[0-5]$/.test(e.key))return switchFloor(+e.key-1);
+  if(currentFloor<0)return;
   if(activeItem && !drag) {
     const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
     if(delta) {
@@ -808,6 +875,7 @@ function showIllustrations(error) {
   const previous = world;
   world = undefined;
   document.body.classList.add('illustrated');
+  if(currentFloor<0)switchFloor(1);
   $('retry').hidden = false;
   $('retry').onclick = () => location.reload();
   switchTab(false);
@@ -822,6 +890,7 @@ function showIllustrations(error) {
 // if the renderer is unavailable or the first animation frame never arrives.
 async function openRoom() {
   function timeout() {
+    if($("loading").hidden)return;
     if(document.hidden)startupTimer=setTimeout(timeout,8000);
     else showIllustrations(new Error('3D startup timed out'));
   }
@@ -832,6 +901,8 @@ async function openRoom() {
     world = createWorld($('scene'),project,showIllustrations,setVisit);
     world.pause(paused);
     world.populate(plan,items);
+    if(query.has('floor'))switchFloor(Number(query.get('floor'))-1);
+    if(query.has('focus'))$('present').click();
     world.resize();
   } catch (error) {
     showIllustrations(error);

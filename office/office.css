@@ -427,3 +427,21 @@ body.focus:not(.choosing) .seat.empty:not(:hover,:focus-visible) span { display:
 .illustrated .seat bot-avatar + svg {
   position:absolute; width:69%; height:auto; top:-3%; color:#183a40; stroke-width:2.3;
 }
+
+#floors {position:absolute;top:74px;left:24px;display:flex;gap:3px;z-index:2;background:#fffef9f5;border-radius:24px;padding:4px;box-shadow:0 2px 8px #223f3120}
+#floors button {padding:10px 14px;border-radius:20px;font-size:14px;font-weight:700}
+#floors button:hover {background:#e2eedb}
+#floors [aria-pressed=true] {background:var(--green);color:white}
+.tower main {grid-template-columns:1fr;grid-template-rows:1fr}
+.tower :is(aside,.views,#targets,#objects,#undo,#redo,#labels,#present),.illustrated :is(#floors button:first-child,#cheer){display:none}
+body[data-floor="0"] #space {background:radial-gradient(ellipse at 48% 40%,#fff9d9,#f3d1b3)}
+.tower #space {background:radial-gradient(ellipse at 50% 65%, #ffedca 0%,#dbede2 56%,#b5d6dd)}
+@media(max-width:950px){
+  #floors {top:63px;left:12px;max-width:calc(100% - 24px);overflow:auto}
+  #floors button {padding:9px 11px;font-size:13px}
+}
+@media(max-width:730px),(max-height:550px){
+  #floors {top:auto;bottom:56px;left:10px;max-width:calc(100% - 20px)}
+  #floors button {padding:8px 10px;font-size:12px}
+  .tower #viewport {inset:52px 0 96px}
+}

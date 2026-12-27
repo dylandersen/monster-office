@@ -7,6 +7,7 @@ import {
 import { catalog, palette, detail, floorScale } from './layout.js';
 import { fittings } from './fittings.js';
 
+import { profiles,sets } from './headquarters-data.js';
 const cream = 0xffedcd, white = 0xfff8ee, pine = 0x234344, ink = 0x28343e;
 const leaf = 0x477850, rose = 0xc78e88;
 const {pine:jade,clay:coral,lilac,ochre:gold,sage:mint,petrol:blue,walnut:wood,oak}=palette;
@@ -43,10 +44,10 @@ function bevel(radius,segments) {
 
 function fitting(name) {
   if (!geometryCache.has(name)) {
-    const [coordinates,triangles]=fittings[name];
+    const [coordinates,triangles]=profiles[name]??fittings[name];
     const bytes=source=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(source).buffer :
       Uint8Array.from(atob(source),c=>c.charCodeAt(0)).buffer;
-    const scale=name==='worktop'?12288:24576;
+    const scale=profiles[name]?20000:name==='worktop'?12288:24576;
     const positions=Float32Array.from(new Int16Array(bytes(coordinates)),v=>v/scale);
     const indices=new Uint16Array(bytes(triangles));
     const geo=new BufferGeometry();
@@ -72,7 +73,7 @@ function feather() {
 }
 
 // Build in local coordinates, then instance like shapes across all workstations.
-export function furnish(scene, items, architecture=true) {
+export function furnish(scene, items, architecture=true,level=1,stack=false) {
   let owner = 0, style;
   const assembly=new Object3D();
   const forms = new Map();
@@ -493,7 +494,16 @@ export function furnish(scene, items, architecture=true) {
       shadow(p,0,.933,0,1.65,1.53);
     },
   };
+  function sculpt(p,id) {
+    for(const [name,c,x,y,z,w,h,d,rx,ry,rz] of sets[id])custom(p,name,c,x,y,z,w,h,d).rotation.set(rx,ry,rz);
+  }
+  for(const id in sets)makers[id]=(p)=>{sculpt(p,id);shadow(p,0,0,0,catalog[id][1]*1.4,catalog[id][2]*1.6)};
   if(architecture) {
+    if(level!=null) {
+      sculpt(at(assembly,35.4,0,10),'lift');
+      if(stack)sculpt(at(assembly,35.4,0,.2),'stairs');
+    }
+
     const world=at(assembly,0,0,0);
     world.scale.set(floorScale,1,floorScale);
     // Wide plank floor above an exposed walnut edge and inset bronze trim.
@@ -507,6 +517,28 @@ export function furnish(scene, items, architecture=true) {
       const join=-10+(i*7)%19;
       for (const [left,right] of [[-15.31,join],[join,15.31]]) {
         box(world,[0xdeb890,0xdfbf9e,0xe0ba95,0xeac9a3,0xe0bd94][(i+(left===join?2:0))%5],(left+right)/2,-.075,z,right-left-.009,.15,.848,.025);
+      }
+    }
+    if(level===0) {
+      // Checkerboard terrazzo and a brass inlay around the service aisle.
+      for(let ix=0;ix<20;ix++)for(let iz=0;iz<13;iz++)
+        box(world,(ix+iz)%2?0xe6c3a2:0xf6dfc0,-14.49+ix*1.52,-.019,-9.43+iz*1.57,1.519,.04,1.565);
+      for(const x of [-5.25,1.6])box(world,brass,x,.014,0,.055,.011,20);
+      for(const x of [-10,-5,0,5,10]){
+        const back=at(world,x,0,-9.3);
+        box(back,coral,0,3.31,0,5.04,6.64,.41);
+        ball(back,cream,0,3.94,.18,4.33,4.67,.31);
+        box(back,cream,0,2.14,.18,4.33,3.73,.28);
+        ball(back,0x83b6b0,0,3.94,.35,3.94,4.25,.25);
+        box(back,0x83b6b0,0,2.76,.35,3.94,2.43,.25);
+        for(let j=-6;j<=6;j++){
+          const h=.4+1.75*(.5+.47*Math.sin(x+2*j));
+          box(back,j%2?0x466d6b:0x598785,j*.294,1.58+h/2,.52,.31,h,.11);
+        }
+        for(const dx of [-.97,0,.97])box(back,cream,dx,3.55,.61,.063,dx?3.54:4.74,.08);
+        box(back,cream,0,3.86,.61,4,.1,.13);
+        box(back,wood,0,1.56,.61,4.31,.19,.49);
+        box(back,pine,0,.74,.53,5,1.43,.23);
       }
     }
     // Recessed sunroom. Low steel glazing keeps the bay-facing edge open.
@@ -548,6 +580,7 @@ export function furnish(scene, items, architecture=true) {
     box(world,pine,0,.18,-9.796,30,.36,.16);
     box(world,cream,0,6.66,-10.074,30.56,.145,.53);
     box(world,cream,-15.08,6.66,-1.64,.53,.145,17.32);
+    if(level!==0){
     box(world,0xa1cbd3,-2.92,3.89,-9.811,15.48,4.44,.157);
     ball(world,0xffdf9c,.372,4.89,-9.688,1.38,1.38,.038);
     for (let i=12;i<24;i++) {
@@ -611,6 +644,7 @@ export function furnish(scene, items, architecture=true) {
     pole(clock,cream,[0,0,.199],[.427,.514,.199],.05);
     pole(clock,cream,[0,0,.199],[-.397,.227,.199],.071);
     ball(clock,coral,0,0,.223,.143);
+    }
     // Silent acoustic panels and a set of abstract relief prints.
     for(let i=0;i<4;i++){
       const p=at(world,-14.77,3.77,-6.86+i*3.63,half);

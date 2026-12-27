@@ -48,7 +48,7 @@ export function navigation(items) {
   function blocked(x,z,margin=0) {
     return obstacles.some(o=>{
       const dx=x-o.x,dz=z-o.z;
-      if(Math.abs(dx)>5.5 || Math.abs(dz)>5.5) return false;
+      if(Math.abs(dx)>o.w+o.d+1.5 || Math.abs(dz)>o.w+o.d+1.5) return false;
       const u=Math.abs(dx*o.cos-dz*o.sin), v=dx*o.sin+dz*o.cos;
       if(o.type==='plant') return u*u+v*v<(1.06+margin)**2;
       const near=(w,d,r,center=0)=>Math.max(0,u-w)**2+Math.max(0,Math.abs(v-center)-d)**2<(r+margin)**2;
@@ -81,7 +81,7 @@ export function navigation(items) {
   return {grid,columns,step,ox,oz,blocked,canCross};
 }
 
-function approaches(obj,seat) {
+export function approaches(obj,seat) {
   if(seat.desk) return [-1,1].map(sign=>local(obj,sign*2.11,-.93));
   if(seat.meeting || obj.type==='sofa') {
     const offset=seat.meeting?-2.05:2.32;
@@ -98,7 +98,7 @@ function approaches(obj,seat) {
   return [0,1,2,3].map(i=>local(obj,1.8*Math.sin(i*Math.PI/2),1.8*Math.cos(i*Math.PI/2)));
 }
 
-function route(nav,exits,goals) {
+export function route(nav,exits,goals) {
   const {grid,columns}=nav;
 
   const queue=[], previous=new Map();

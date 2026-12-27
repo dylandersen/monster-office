@@ -47,7 +47,7 @@ for(const {id,name,description,colors,face} of monsterList) {
 }
 const floors=levels.map((name,index)=>{
   const room=floorRoom(index), scene=new Scene(), groups=new Map();
-  furnish(scene,room.items,true,index);
+  furnish(scene,room.items,true,index,index<levels.length-1);
   const matrix=new Matrix4(),color=new Color();
   scene.traverse(m=>{
     if(!m.isInstancedMesh)return;

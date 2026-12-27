@@ -31,3 +31,28 @@ void perform(inout vec3 p, inout vec3 n, float eye) {
   n.y -= dot(n.xz,spine.xy)*lift;
 }
 `;
+
+// CPU equivalent for seat clearance tests. The rim needs no per-frame skinning.
+const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+export function deform(v,eye,u){
+  const [lean,bend,twist,flutter]=u.spine.value;
+  const [base,height,width,cx]=u.proportions.value;
+  const [pivot,x,y,smile]=u.facePose.value;
+  const h=v.y-base;
+  const lift=smooth(.36,Math.max(.65,height),h);
+  const side=smooth(.52,.96,Math.abs(v.x)/width);
+  const lag=Math.max(side,smooth(.76,1,h/height))*flutter*smooth(.36,.57,h);
+  const a=lift*twist-lag*.42;
+  if(eye){
+    v.x+=x;v.y+=y;v.z+=.003-((v.x-cx)*x+(v.y-pivot+.09)*y)*.94;
+  }else if(v.z>.10){
+    const dx=v.x-cx,dy=v.y-pivot+.28;
+    const f=(1-smooth(.13,.20,Math.sqrt(dx*dx+dy*dy)))*smooth(.1,.24,v.z)*smile;
+    v.x-=dx*.22*f;v.y+=dy*.74*f;v.z+=Math.abs(f)*.006;
+  }
+  const c=Math.cos(a),s=Math.sin(a),vx=v.x;
+  v.x=c*vx+s*v.z+lean*lift-lag*.48;
+  v.z=c*v.z-s*vx+bend*lift;
+  v.y+=lag*side*.72;
+  return v;
+}

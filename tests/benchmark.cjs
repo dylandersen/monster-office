@@ -5,6 +5,7 @@ const {chromium}=require('@playwright/test');
  const p=await b.newPage({viewport:{width:1440,height:900}});
  const c=await p.context().newCDPSession(p);
  p.on('pageerror',console.error);
+ p.on("console",m=>{if(["warning","error"].includes(m.type()))console.log(m.text().slice(0,800))});
  await p.addInitScript(()=>{
  window.count=[0,0];
  for(const name of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){
@@ -20,7 +21,7 @@ const {chromium}=require('@playwright/test');
  const a=[];let last=0;
  function frame(t){
  if(last&&count[0])a.push([t-last,...count]);last=t;window.count=[0,0];
- if(a.length<240){requestAnimationFrame(frame);return}
+ if(!count[0] && document.body.classList.contains("illustrated"))return resolve("fallback");if(a.length<240){requestAnimationFrame(frame);return}
  const median=i=>a.map(f=>f[i]).sort((x,y)=>x-y)[120],ms=a.reduce((s,f)=>s+f[0],0)/a.length;
  resolve({ms,fps:1000/ms,p95:a.map(f=>f[0]).sort((x,y)=>x-y)[228],calls:median(1),triangles:median(2),heap:performance.memory.usedJSHeapSize})}requestAnimationFrame(frame)
  })));

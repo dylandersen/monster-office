@@ -1,4 +1,5 @@
 // Run from the project root with node tests/seating.mjs. No WebGL or server needed.
+import {deform} from '../3d/acting.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Box3, GLTFLoader, Matrix4, Scene, Vector3 } from '../3d/vendor/stage-runtime.js';
@@ -98,6 +99,7 @@ for (const small of [true, false]) for (const {id} of monsterList) {
           const v = vertices[i].fromBufferAttribute(attributes.position, i);
           const eye = attributes.pigment.array[i*4+3];
           if (eye) v.y = pivot.value + (v.y - pivot.value) * (eye > 192 ? opening.value.y : opening.value.x);
+          deform(v,eye,actor.body.material.uniforms);
           bounds.expandByPoint(v.applyMatrix4(matrix));
         }
         envelope.union(bounds);
