@@ -43,7 +43,7 @@ function setup(markup) {
 }
 
 function checkSeating(doc,starter) {
-  assert.equal(doc.querySelectorAll('.pick').length,30);
+  assert.equal(doc.querySelectorAll('.pick').length,60);
   assert.equal(doc.querySelectorAll('.seat:enabled').length,starter.people.length);
   assert.equal(doc.querySelector('#loading').hidden,true);
   const empty = doc.querySelector('.seat.empty[aria-label^="Desk"]');
@@ -467,7 +467,7 @@ async function main() {
   assert.equal(copy.document.querySelectorAll('script[src],link[rel=stylesheet]').length,0);
   const script = copy.document.querySelector('script').textContent;
   const models = fs.readdirSync(path.join(root,'3d/models/small')).filter(file=>file.endsWith('.glb'));
-  assert.equal(models.length,30);
+  assert.equal(models.length,60);
   for (const directory of ['3d/models/small','3d/models']) for (const model of models) {
     const encoded = fs.readFileSync(path.join(root,directory,model),'base64');
     assert.ok(script.includes(encoded),directory+'/'+model+' missing from standalone file');

@@ -259,6 +259,132 @@ const glint = (x, y, r = 1) => dot(x, y, r, 'cream', 0.9);
 const sparkle = (x, y, r) => mark(
   `M${x} ${y-r}q0 ${r} ${r} ${r}q${-r} 0 ${-r} ${r}q0 ${-r} ${-r} ${-r}q${r} 0 ${r} ${-r}Z`, 'cream', 0.95,
 );
+// Each outline has its own weight distribution, landmarks and favorite trick.
+// Weather, workshop and woodland use the same local coordinates as the loft.
+const washes={
+ apricot:'ffdbad ff9568 ae4555 fbd15f fde6d7', sky:'bfedff 72bbee 4266b4 f4ce74 d7efff',
+ orchid:'f5c2fa bf81d9 753c9b f19f9f f5dff4', butter:'fff5ad f8c854 cf703c f18359 fff1ce',
+ duck:'bcefd0 55c6ad 237674 f3bc6c d6f1df', plum:'ceb8fa 8671cb 513881 ec929a e8e2f9',
+ blush:'ffdbdd f08ba2 ad495f 9f5b88 fbe0e4', ocean:'aad9e7 5aa0ba 2c526f ffba7c d5eaf0',
+ milk:'fff9de f0dabb b3856b ce6952 f4ebd3', mint:'dcf5b0 96d375 45804d 3b936f e2efcf',
+ rust:'fbd1a3 dc8856 944137 663c48 f8e5d2', ice:'fbfcff c8dbea 7f92c3 7793ce e8eafb',
+};
+const oval=(x,y,w,h=w)=>`M${x-w} ${y}a${w} ${h} 0 1 0 ${2*w} 0a${w} ${h} 0 1 0 ${-2*w} 0Z`;
+const spot=(x,y,r=2)=>dot(x,y,r,'cream',.9);
+const stripe=(d,c='accent')=>mark(d,c,.83);
+function friend(family,name,description,trick,wash,face,mouth,body,back,marks){
+ const [light,base,dark,accent,tile]=washes[wash].split(' ').map(s=>'#'+s);
+ const [x,y,g]=face;
+ designs[name.toLowerCase()]={name,family,description,trick,colors:[light,base,dark],accent,tile,body,face,mouth,
+  back:back?[path(back,'accent')]:[],
+  marks:[...marks,dot(x-g-5,y+5,1.85,'dark',.43),dot(x+g+5,y+5,1.85,'dark',.43)]};
+}
+const sky=(...args)=>friend('Weather',...args), shop=(...args)=>friend('Workshop',...args), wood=(...args)=>friend('Woodland',...args);
+sky('Cirrus','Keeps a spare cloud in case the sun gets too bright.','rain','ice',[48,54,11],'smile',
+ 'M20 76C-1 77 0 47 19 47C16 31 30 23 41 29C51 5 81 17 77 40C96 39 102 70 83 75Q50 83 20 76Z',
+ oval(26,81,4,8)+oval(71,82,4,8),[stripe('M33 39Q42 28 52 33Q41 34 33 39Z','light'),spot(64,30,3),spot(70,34,1)]);
+sky('Gale','Makes paper airplanes that always come back.','plane','duck',[42,54,11],'tooth',
+ 'M12 57Q12 43 33 35C60 24 56 3 73 9Q87 15 70 34Q82 34 91 24C100 46 78 52 74 56C98 70 82 87 55 85Q9 85 12 57Z',
+ '',[stripe('M30 40Q56 29 61 23Q59 40 30 40Z','light'),spot(59,68),spot(65,65,1.3)]);
+sky('Sol','Saves the last warm spot on the roof for a friend.','sunrise','butter',[50,52,12],'smile',oval(50,52,32,32),
+ Array.from({length:9},(_,i)=>{const a=6.283*i/9;return oval(50+37*Math.sin(a),52-37*Math.cos(a),6.6,7.8)}).join(''),
+ [spot(37,34,3),spot(43,31,1.3),stripe('M29 60Q37 56 35 63Q30 67 29 60ZM65 61Q74 57 71 63Q66 66 65 61Z')]);
+sky('Nimbus','Practices thunder in a soundproof cupboard.','thunder','plum',[50,50,12],'surprise',
+ 'M16 66C-3 55 10 31 26 35C27 16 53 9 64 27C82 20 87 36 84 42C101 48 96 69 78 71Q42 75 16 66Z',
+ 'M49 62H66L54 76H64L39 96L44 81H34Z',[stripe('M34 32Q41 22 52 25Q40 27 36 36Z','light'),spot(68,38),spot(74,36,1.4)]);
+sky('Drift','Can balance a whole winter on the tip of one branch.','snow','sky',[50,54,10],'smile',
+ 'M20 60Q16 46 34 34Q48 21 52 8Q72 19 67 38C90 48 85 85 55 88Q18 91 20 60Z',
+ 'M28 52Q5 51 6 31Q24 29 30 44ZM71 45Q83 29 94 35Q96 52 70 54Z',
+ [sparkle(48,34,5),spot(59,31,1.7),stripe('M33 69Q50 78 67 69Q52 88 33 69Z','light')]);
+sky('Kite','Has a ribbon for every breeze.','kite','blush',[49,46,10],'tooth',
+ 'M42 11Q50 4 58 13L83 38Q90 45 82 53L58 77Q49 85 41 76L16 52Q8 45 17 36Z',
+ 'M45 72Q52 89 71 79L83 70L86 85L72 83Q49 96 41 74Z',
+ [stripe('M26 33L44 15Q53 10 58 20L43 24Z','light'),stripe('M48 67L70 55L53 73Z'),spot(34,31)]);
+sky('Halo','Checks the forecast through a pair of homemade binoculars.','scope','orchid',[50,59,11],'surprise',
+ 'M27 36Q29 22 51 22Q76 22 75 43L79 70Q75 86 58 81Q49 96 40 82Q19 88 21 69Z',
+ oval(50,12,27,5),[stripe('M29 42Q51 30 74 42L74 47Q50 37 28 47Z'),spot(46,30,2.7),spot(54,29,1.6)]);
+sky('Glimmer','Turns the office lights into an imaginary stage.','disco','ocean',[48,55,10],'fang',
+ 'M16 62Q26 53 20 28Q19 18 34 28L45 33L68 9Q78 3 75 23L71 43Q96 47 92 57Q90 66 70 65Q69 93 56 87L38 77Q5 88 16 62Z',
+ '',[sparkle(57,36,5),spot(62,27,2),spot(69,52),stripe('M22 75L34 70L29 76Z')]);
+sky('Breeze','Hums into seashells until they whistle back.','whistle','apricot',[38,58,10],'smile',
+ 'M9 55C14 31 39 29 58 40Q79 49 93 26Q100 57 72 62Q86 64 95 57Q91 79 61 77C48 92 4 85 9 55Z',
+ 'M29 39Q30 13 46 17Q53 23 43 38Z',[stripe('M60 48Q72 54 83 49Q76 60 63 55Z','light'),spot(23,48),spot(27,43,1.2)]);
+sky('Aurora','Paints the sky the colors left over in the studio.','ribbon','plum',[50,56,12],'smile',
+ 'M18 75C7 54 12 25 24 23C35 20 29 44 41 36Q48 30 48 15C52 2 66 8 63 27C61 46 76 32 79 21Q93 25 86 63Q82 86 60 88Q26 93 18 75Z',
+ '',[stripe('M18 64Q44 90 84 62Q65 102 18 64Z'),sparkle(45,43,3.6),spot(68,43),spot(73,41,1)]);
+shop('Spool','Knits an extra sleeve whenever a friend grows a new arm.','yarn','blush',[50,55,11],'tooth',
+ 'M24 28Q50 17 76 28Q69 54 76 80Q53 91 25 79Q32 54 24 28Z',
+ 'M20 13H80Q93 19 80 29H20Q9 21 20 13ZM21 76H79Q93 83 79 91H21Q6 82 21 76Z',
+ [stripe('M28 32L70 40L70 44L28 36ZM32 69L67 73L66 76L31 72Z','light'),spot(39,41)]);
+shop('Socket','Insists every new robot needs a name before a battery.','robot','butter',[50,52,13],'smile',
+ 'M15 37Q15 28 29 28H71Q85 28 85 41V62Q84 75 67 75H33Q14 76 15 60Z',
+ 'M28 34V12Q33 4 39 12V34ZM61 34V12Q67 4 72 12V34ZM42 67H57V88Q50 98 42 88Z',
+ [stripe('M23 35H47L41 39H23Z','light'),stripe('M69 36H79V40H69Z'),spot(61,38)]);
+shop('Rivet','Counts every bolt twice and every hug three times.','hammer','ocean',[50,53,12],'fang',
+ 'M13 43Q13 21 31 20H69Q86 22 86 43L76 72Q70 88 50 88Q29 88 23 73Z',
+ oval(17,45,12,15)+oval(84,45,12,15),[stripe('M26 30H75L71 38H29Z'),spot(34,34),spot(66,34),stripe('M39 73L61 73L56 80H44Z','dark')]);
+shop('Quill','Leaves a tiny drawing in the margin of every memo.','ink','duck',[49,57,10],'smile',
+ 'M23 71Q20 61 36 40L51 8Q57 3 61 21L75 60Q82 86 58 89Q25 94 23 71Z',
+ 'M37 42C11 31 14 10 23 8Q46 16 47 38Z',[stripe('M39 37L52 11L61 37L54 33L48 39L43 34Z'),stripe('M29 75Q54 83 73 72L71 81Q49 88 31 81Z','light'),spot(60,44)]);
+shop('Bell','Rings once for lunch and twice for cake.','bell','apricot',[50,54,12],'surprise',
+ 'M9 74Q5 68 16 62Q24 56 24 40Q24 18 50 18Q76 18 76 43Q78 59 87 63Q97 76 84 79H16Z',
+ oval(50,81,10,11)+oval(50,17,9,10),[stripe('M15 65Q50 76 86 65L88 71Q50 82 13 70Z'),stripe('M30 46Q27 28 47 26Q34 31 30 46Z','light'),spot(66,34)]);
+shop('Sprocket','Slides down the banister to test the bearings.','gear','mint',[50,53,11],'smile',oval(50,52,32,32),
+ Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;const xy=(x,y)=>[50+x*Math.cos(a)-y*Math.sin(a),52+x*Math.sin(a)+y*Math.cos(a)].join(' ');return 'M'+xy(-9,-26)+'L'+xy(-8,-41)+'Q'+xy(0,-46)+' '+xy(8,-41)+'L'+xy(9,-26)+'Z'}).join(''),
+ [stripe('M27 40Q48 14 74 40Q49 27 27 40Z','light'),spot(49,31),spot(52,73,3)]);
+shop('Pixel','Stores secret messages in the corners of the whiteboard.','pixels','plum',[50,53,13],'tooth',
+ 'M12 35Q12 29 19 29H28V17Q29 12 36 12H47V26H66V19H79V35H90V71H77V85H56V77H38V89H23V72H12Z',
+ '',[stripe('M21 37H29V45H21ZM69 63H80V74H69ZM66 31H73V38H66Z'),spot(39,36),spot(45,36)]);
+shop('Lens','Takes portraits only after everyone has stopped posing.','flash','sky',[50,58,14],'smile',
+ 'M9 43Q9 30 21 30H33L39 20H59L67 30H79Q91 30 91 43V74Q88 86 74 86H23Q9 85 9 74Z',
+ 'M66 32V14Q74 5 82 14V31Z',[stripe('M16 39H33V45H16ZM66 39H84V45H66Z'),stripe('M17 74Q45 84 83 74L81 79H19Z','light'),spot(48,32,3.1)]);
+shop('Thimble','Repairs the tiniest holes in the biggest plans.','stitch','orchid',[50,57,10],'smile',
+ 'M25 75L32 32Q34 19 51 19Q68 19 69 32L76 75Q74 88 51 88Q27 88 25 75Z',
+ 'M22 72H78Q90 79 80 85H20Q11 77 22 72Z',
+ [spot(43,33),spot(51,30),spot(59,33),spot(39,40),spot(47,39),spot(55,39),spot(63,40)]);
+shop('Skein','Winds up for a race and forgets to stop.','race','rust',[37,57,10],'tooth',
+ 'M8 58Q13 37 34 34Q48 29 61 43Q69 37 81 44Q99 51 93 69Q85 82 61 75Q32 92 15 77Q6 71 8 58Z',
+ 'M32 36Q7 18 18 12Q27 6 40 36ZM72 48Q80 20 95 30L83 50Z'+[20,37,55,71,84].map(x=>oval(x,78,5,10)).join(''),
+ [stripe('M62 45Q77 59 64 74L58 74Q68 60 56 43ZM78 45Q90 60 79 72H74Q84 56 71 44Z','light'),spot(25,46)]);
+wood('Sprig','Grows a little taller every time someone says thank you.','sprout','mint',[50,54,10],'smile',
+ 'M28 66Q30 52 31 31Q32 18 49 19Q68 18 69 32L73 68Q86 89 68 91L51 85Q13 100 28 66Z',
+ 'M38 34Q10 34 9 10Q38 8 44 30ZM56 27Q68 2 90 12Q79 33 56 35Z',
+ [stripe('M41 29L44 40L39 37ZM55 27L61 38L56 39Z','light'),spot(62,68),spot(58,73,1.2)]);
+wood('Chestnut','Hides acorns in the filing cabinet under A.','acorn','rust',[50,56,11],'tooth',
+ 'M11 48Q12 29 34 27L51 10L71 28Q90 28 89 59Q87 88 54 89Q7 90 11 48Z',
+ '',[stripe('M16 65Q51 83 83 63Q73 88 49 86Q23 88 16 65Z','light'),stripe('M21 45Q27 30 42 30Q33 43 21 45Z'),spot(65,37),spot(71,40)]);
+wood('Pollen','Naps in a flowerpot with a perfect view of the lobby.','bees','butter',[50,57,10],'smile',oval(50,57,23,26),
+ 'M36 45C13 1 1 29 11 46Q-1 74 32 66ZM63 43C84 3 100 28 89 47Q102 71 68 67Z'+oval(50,24,7,14),
+ [stripe('M33 42Q50 34 67 42L69 47Q51 42 31 47ZM36 72Q53 78 64 72L61 78H40Z','dark'),spot(41,49,1.4)]);
+wood('Bark','Can hear a pencil drop from three floors away.','echo','milk',[49,55,12],'tooth',
+ 'M21 45Q27 25 47 27C76 23 83 54 80 70Q79 90 51 89Q10 91 21 45Z',
+ 'M30 40Q7 24 16 11Q33 3 41 32ZM59 37Q61 5 83 11C95 22 79 54 70 53Z',
+ [stripe('M49 28Q73 21 77 51C64 34 65 42 49 28Z'),stripe('M25 68Q37 68 43 84Q27 81 25 68Z'),spot(40,37)]);
+wood('Fern','Waves hello with six hands and a very shy smile.','fan','duck',[50,60,10],'smile',
+ 'M27 61Q22 38 50 35Q73 37 73 60L76 74Q74 88 49 87Q23 88 27 61Z',
+ 'M34 74Q9 87 6 67Q15 62 24 65Q4 52 10 40Q19 37 28 49Q10 21 24 15Q37 14 42 46ZM64 74L58 43Q70 9 82 16Q90 22 73 46Q89 33 95 42Q97 56 76 62Q92 60 94 71Q81 87 64 74Z',
+ [stripe('M47 40Q37 40 34 51Q47 46 47 40Z','light'),spot(59,47,2.5)]);
+wood('Bram','Travels with a whole library tucked under one wing.','pages','plum',[48,55,12],'fang',
+ 'M16 28Q12 4 34 25Q50 18 64 25Q92 4 82 35Q85 71 68 81Q50 94 29 80Q12 71 16 28Z',
+ 'M23 38C-1 44 5 72 15 78Q25 71 27 57ZM74 39Q103 45 91 75Q77 72 72 62Z',
+ [stripe('M23 34L44 42Q32 42 23 34ZM55 42L75 34Q65 43 55 42Z','light'),stripe('M43 73L48 77L53 73L49 82Z'),spot(29,44)]);
+wood('Morel','Collects tiny umbrellas for the rainy walk home.','umbrella','apricot',[50,63,10],'smile',
+ 'M32 39Q51 26 69 40L74 74Q67 92 50 90Q29 90 27 74Z',
+ 'M9 43Q7 34 31 24L49 8Q71 17 89 36Q98 51 79 51L23 51Q10 51 9 43Z',
+ [stripe('M34 48Q47 55 68 48L67 53Q45 59 34 52Z','light'),spot(33,34,3.4),spot(45,28,2.1),spot(60,29,3.3),spot(73,36,2.7)]);
+wood('Velvet','Stands perfectly still when anyone looks at the antlers.','bow','blush',[50,58,11],'smile',
+ 'M22 58C21 34 38 32 49 33Q83 29 78 65Q76 88 49 90Q20 90 22 58Z',
+ 'M39 40Q4 36 8 15Q12 8 22 23Q15 3 26 6Q32 8 34 24Q39 10 47 16L42 42ZM60 39L53 16Q60 10 65 23Q67 2 77 6Q84 12 77 24Q91 6 94 17Q96 35 60 39Z',
+ [spot(42,45),spot(50,41),spot(58,45),stripe('M43 76Q49 68 57 76Q53 85 43 76Z','light')]);
+wood('Scoot','Delivers messages at the speed of a determined snail.','trail','sky',[30,58,10],'tooth',
+ 'M7 60Q7 42 28 40C49 36 53 57 55 67L88 71Q102 81 85 86H28Q5 83 7 60Z',
+ oval(66,48,27,29)+'M14 49Q2 23 16 26L24 44ZM32 47Q32 19 44 27L41 49Z',
+ [stripe('M49 42C60 20 89 37 80 54Q71 70 59 54Q56 45 66 43Q74 45 68 52Q66 47 64 51Q70 58 75 51C80 40 62 32 49 42Z','cream'),spot(21,50,1.5)]);
+wood('Nutmeg','Carries warm cinnamon rolls in a tail twice as big as lunch.','roll','rust',[36,60,10],'smile',
+ 'M15 40Q11 16 29 34Q51 23 59 52Q70 85 38 88Q3 87 15 40Z',
+ 'M43 69C79 78 54 55 58 23Q65 3 82 14Q101 24 90 59Q87 81 53 84Z',
+ [stripe('M64 25Q76 18 89 30L90 41Q75 27 64 36ZM65 45Q77 38 91 51L88 59Q77 47 67 54Z','cream'),spot(27,45),spot(33,42,1.4)]);
+
 const inlays = {
   moss: [mark('M39 15Q47 15 51 24ZM56 25Q60 17 70 15Z', 'light', .68), dot(22, 71, 1.2, 'accent'), glint(74, 59, 1.4)],
   pip: [mark('M27 43Q39 38 38 30Q40 40 35 44Z'), glint(29, 47, 1.6), dot(25, 68, 1.3, 'cream'), glint(78, 69)],

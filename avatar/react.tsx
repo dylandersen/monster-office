@@ -8,7 +8,12 @@ export type BotAvatarType =
   | 'fig' | 'pebble' | 'ripple' | 'dot' | 'nova' | 'truffle'
   | 'taffy' | 'kelp' | 'wisp' | 'puddle' | 'fizz' | 'bramble'
   | 'crumb' | 'inky' | 'beacon' | 'sorbet' | 'scallop' | 'eclipse'
-  | 'bloom' | 'boba' | 'flit' | 'pinch' | 'miso' | 'lumen';
+  | 'bloom' | 'boba' | 'flit' | 'pinch' | 'miso' | 'lumen'
+  | 'cirrus' | 'gale' | 'sol' | 'nimbus' | 'drift' | 'kite'
+  | 'halo' | 'glimmer' | 'breeze' | 'aurora' | 'spool' | 'socket'
+  | 'rivet' | 'quill' | 'bell' | 'sprocket' | 'pixel' | 'lens'
+  | 'thimble' | 'skein' | 'sprig' | 'chestnut' | 'pollen' | 'bark'
+  | 'fern' | 'bram' | 'morel' | 'velvet' | 'scoot' | 'nutmeg';
 
 export type BotAvatarProps = HTMLAttributes<HTMLElement> & {
   type?: BotAvatarType;

@@ -143,7 +143,7 @@ async function main() {
     }
     actor.dispose();
   }
-  console.log('Verified seated motion limits across 30 characters and seven states.');
+  console.log('Verified seated motion limits across 60 characters and seven states.');
   window.close();
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

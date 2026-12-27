@@ -11,7 +11,7 @@ await mkdir(new URL('3d/vendor/', dist), { recursive: true });
 await mkdir(new URL('avatar/', dist), { recursive: true });
 for (const file of [
   'avatar/element.js', 'avatar/index.js', 'avatar/monsters.js', 'avatar/render.js',
-  '3d/element.js', '3d/motion.js', '3d/stage.js', '3d/clay.js', '3d/software.js', '3d/vendor/stage-runtime.js', '3d/vendor/THREE-LICENSE.txt',
+  '3d/element.js', '3d/motion.js', '3d/stage.js', '3d/acting.js', '3d/clay.js', '3d/software.js', '3d/vendor/stage-runtime.js', '3d/vendor/THREE-LICENSE.txt',
 ]) {
   await copyFile(new URL(file, root), new URL(file, dist));
 }

@@ -131,7 +131,7 @@ async function checkStage(page) {
     return errors;
   });
   assert.deepEqual(result.slice(0,5),[]);
-  console.log('All 60 models rendered in one draw per frame with no clipping');
+  console.log('All 120 models rendered in one draw per frame with no clipping');
 }
 
 async function checkOffice(page) {
@@ -143,7 +143,7 @@ async function checkOffice(page) {
   const card = id => page.locator('.pick[data-id="'+id+'"]');
   const label = i => seat(i).getAttribute('aria-label');
   const count = () => page.locator('.pick.placed').count();
-  assert.equal(await page.locator('.pick').count(),30);
+  assert.equal(await page.locator('.pick').count(),60);
   assert.equal(await count(),12);
   await card('pip').dragTo(seat(4));
   assert.match(await label(4),/Pip.*working/);

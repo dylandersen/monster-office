@@ -24,7 +24,7 @@ const dispose = furnish(room, items);
 const seats = seatsFor(items);
 assert.deepEqual(states, avatarStates);
 assert.equal(states.length, 7);
-assert.equal(monsterList.length, 30);
+assert.equal(monsterList.length, 60);
 
 // Project each solid instance into the seat's local coordinates. Using the actual
 // furniture keeps the test sensitive to changes to the cushions, backs, armrests,
