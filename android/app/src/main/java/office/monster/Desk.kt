@@ -19,6 +19,9 @@ class Desk(
 ){
     val prefs=art.context.getSharedPreferences("settings",Context.MODE_PRIVATE)
     private val journal=Journal(art.context)
+    var export:(Boolean)->Unit={}
+    var importRooms:()->Unit={}
+    var selection by mutableStateOf(Selection())
     var book by mutableStateOf(journal.load())
         private set
     var today by mutableLongStateOf(LocalDate.now().toEpochDay())
@@ -35,7 +38,7 @@ class Desk(
     var receipt by mutableStateOf<Receipt?>(null)
         private set
     var replacement by mutableStateOf<Job?>(null)
-    var toast by mutableStateOf(if(journal.recovery)"Recovered your last safe save." else "")
+    var toast by mutableStateOf(if(art.recovered)"Recovered a safe office layout." else if(journal.recovery)"Recovered your last safe save." else "")
     var level by mutableIntStateOf(1)
     var selected by mutableStateOf(art.floors[1].seats.firstOrNull{it.who.isNotEmpty()}?.who.orEmpty())
     var note by mutableStateOf("")
@@ -81,11 +84,13 @@ class Desk(
         paused=false
         command{paused=false;f()}
     }
+    fun syncEdit(value:Boolean){editing=value}
     fun edit(value:Boolean){
         editing=value
-        command{edit=value}
+        command{editing(value)}
         if(value && page!=Page.OFFICE)go(Page.OFFICE)
     }
+    fun arrange(fn:Decorator.()->Boolean){command{decorate(fn)}}
     fun changeFloor(index:Int){
         if(editing)edit(false)
         command{floor(index)}

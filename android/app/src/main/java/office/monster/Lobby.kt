@@ -140,7 +140,7 @@ import java.time.LocalDate
             }
             Row(Modifier.align(Alignment.BottomEnd),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 if(d.level>=0 && !d.editing && !d.tracking)Tool(Mark.BUILDING,"Show all floors",bg=Cream){d.changeFloor(-1)}
-                if(!d.tracking)Tool(Mark.RESET,"Recenter",bg=Cream){d.changeFloor(d.level)}
+                if(!d.tracking && !d.editing)Tool(Mark.RESET,"Recenter",bg=Cream){d.changeFloor(d.level)}
             }
             if(d.tracking){
                 Box(Modifier.align(Alignment.BottomStart).widthIn(max=190.dp)){

@@ -22,6 +22,8 @@ val makeClay=tasks.register<Exec>("makeClay") {
     outputs.dir(layout.buildDirectory.dir("clay"))
     outputs.file("build/loft.tsv")
     outputs.file("build/routes.tsv")
+    outputs.file("build/loft-v5.json")
+    outputs.file("build/rooms-v6.json")
 }
 tasks.named("preBuild") { dependsOn(makeClay) }
 dependencies {

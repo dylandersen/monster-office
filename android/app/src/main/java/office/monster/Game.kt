@@ -6,7 +6,10 @@ data class Point(val x: Float, val z: Float) {
     fun distance(p: Point) = hypot(x-p.x,z-p.z)
     fun mix(p: Point,f: Float) = Point(x+(p.x-x)*f,z+(p.z-z)*f)
 }
-data class Item(val id:Int,val type:String,val origin:Point,val w:Float,val d:Float,val angle:Float,var at:Point=origin) {
+data class Item(val id:Int,val type:String,val origin:Point,val w:Float,val d:Float,val angle:Float,var at:Point=origin,
+                val finish:String="",val style:Int=0,val key:Long=id.toLong()) {
+    val turn get()=Math.floorMod((angle*4/PI).roundToInt(),8)
+    fun local(x:Float,z:Float)=Point(at.x+x*cos(angle)+z*sin(angle),at.z+z*cos(angle)-x*sin(angle))
     fun blocks(p:Point,r:Float):Boolean {
         if(type=="rug") return false
         val x=p.x-at.x; val z=p.z-at.z
@@ -14,17 +17,13 @@ data class Item(val id:Int,val type:String,val origin:Point,val w:Float,val d:Fl
     }
 }
 data class Seat(val owner:Item,val home:Point,val y:Float,val yaw:Float,val meeting:Boolean,var who:String,val desk:Boolean,var state:String="idle") {
+    val standing get()=owner.type=="floor"
     val at get()=Point(home.x+owner.at.x-owner.origin.x,home.z+owner.at.z-owner.origin.z)
 }
 data class Event(val name:String,val lead:String,val count:Int)
 class Floor(val name:String,val items:List<Item>,val seats:List<Seat>,val events:List<Event> = emptyList()) {
     fun move(it:Item,to:Point):Boolean {
-        val w=(abs(cos(it.angle))*it.w+abs(sin(it.angle))*it.d)/2
-        val d=(abs(sin(it.angle))*it.w+abs(cos(it.angle))*it.d)/2
-        if(to.x-w < -22 || to.x+w>32 || abs(to.z)+d>14.8 || to.x+w>22 && to.z-d < -8.5) return false
-        if(items.any { o -> o!=it && (it.type=="rug")== (o.type=="rug") &&
-            abs(o.at.x-to.x)<w+(abs(cos(o.angle))*o.w+abs(sin(o.angle))*o.d)/2 &&
-            abs(o.at.z-to.z)<d+(abs(sin(o.angle))*o.w+abs(cos(o.angle))*o.d)/2 }) return false
+        if(!fits(it.copy(at=to),items) || seats.any{s->s.standing && s.who!="" && it.copy(at=to).blocks(s.at,.64f)})return false
         it.at=to
         return true
     }

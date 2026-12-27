@@ -18,27 +18,31 @@ class Art(val context:Context){
             j.n("scale"),j.n("base"),j.n("h"),j.n("w"),j.n("cx"),j.n("eye"),FloatArray(3){ j.getJSONArray("rgb").n(it) })
     }.associateBy { it.id }
     private val prefs=context.getSharedPreferences("rooms",Context.MODE_PRIVATE)
-    val floors=data.getJSONArray("floors").mapObjects { j->
-        val name=j.getString("name")
-        val items=j.getJSONArray("items").mapObjects {
-            val p=Point(it.n("x"),it.n("z"))
-            val id=it.getInt("id")
-            Item(id,it.getString("type"),p,it.n("w"),it.n("d"),it.n("turn")*PI.toFloat()/4,
-                Point(prefs.getFloat("$name-$id-x",p.x),prefs.getFloat("$name-$id-z",p.z)))
+    val catalog=Rooms(json("catalog.json"),data)
+    val originals=catalog.defaults()
+    var recovered=false
+    val floors:MutableList<Floor> = load().toMutableList()
+
+    private fun load():List<Floor>{
+        for(key in listOf("campus","previousCampus")){
+            val raw=prefs.getString(key,null)?:continue
+            runCatching{catalog.decode(raw,originals)}.getOrNull()?.let{return it}
+            recovered=true
         }
-        var i=0
-        Floor(name,items,j.getJSONArray("seats").mapObjects { s->
-            Seat(items.first{it.id==s.getInt("owner")},Point(s.n("x"),s.n("z")),s.n("y"),s.n("yaw"),
-                s.optBoolean("meeting"),prefs.getString("$name-seat-"+i++,s.optString("id")).orEmpty(),s.optBoolean("desk"),
-                prefs.getString("$name-state-"+(i-1),s.optString("state","idle"))?:"idle")
-        },j.getJSONArray("events").mapObjects { e-> Event(e.getString("name"),e.getString("lead"),e.getInt("count")) })
+        val legacy=runCatching{catalog.legacy(prefs.all)}.getOrElse{
+            recovered=true;originals.map{f->f.snapshot()}
+        }
+        if(!recovered)prefs.edit{putString("campus",catalog.encode(legacy))}
+        return legacy
     }
     fun save(){
-        prefs.edit {
-            for(f in floors){
-                f.items.forEach { putFloat("${f.name}-${it.id}-x",it.at.x).putFloat("${f.name}-${it.id}-z",it.at.z) }
-                f.seats.forEachIndexed { i,s-> putString("${f.name}-seat-$i",s.who).putString("${f.name}-state-$i",s.state) }
-            }
+        val before=prefs.getString("campus",null)
+        val now=catalog.encode(floors)
+        if(before==now)return
+        prefs.edit{
+            if(!recovered)putString("previousCampus",before)
+            putString("campus",now)
         }
+        recovered=false
     }
 }

@@ -75,6 +75,7 @@ private class Batch(val mesh:Int,val shadow:Boolean,val stairs:Boolean,val count
             positions[i*2+1]=memory[i*19+14]
         }
     }
+    fun dispose(){glDeleteBuffers(1,buffer,0)}
     fun draw(geometry:Mesh){
         glBindVertexArray(geometry.vao[0])
         glBindBuffer(GL_ARRAY_BUFFER,buffer[0])
@@ -162,7 +163,7 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
     private var finale=0f
     private var onStage=emptyMap<Seat,List<FloatArray>>()
     private fun danceFloor(room:Floor):Boolean {
-        if(room.items.any{it.at!=it.origin} || reduced || outing?.level==4 || ride!=null)return false
+        if(!original(4) || reduced || outing?.level==4 || ride!=null)return false
         val paths=dance.getJSONArray("dancers").mapObjects{obj->
             val seat=room.seats[obj.getInt("index")]
             val path=obj.getJSONArray("frames")
@@ -215,6 +216,15 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
     private var night=0f
     var onEffect:(String)->Unit={}
     private val gliders=setOf("orbit","ripple","wisp","lumen","cirrus","halo","gale","nimbus","aurora")
+    val decorator=Decorator(art.catalog,floors)
+    var onSelection:(Selection)->Unit={}
+    var onEdit:(Boolean)->Unit={}
+    private var originPoint=Point(0f,0f)
+    private var originTouch=Point(0f,0f)
+    private var originX=0f
+    private var originY=0f
+    private var falling:Drop?=null
+    private var held:Point?=null
     private var dragging:Item?=null
     private var carried:Seat?=null
     private val pitch get()=if(tracking).33f else if(level<0).26f else .57f
@@ -375,14 +385,17 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         check(glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE)
         dirty=true
     }
-    private fun load(index:Int):List<Batch> {
-        val raw=art.context.assets.open("floor$index.batch").use{it.readBytes()}
-        val data=ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-        val owners=floors[index].items.associateBy{it.id}
-        return buildList {
-            while(data.hasRemaining())add(Batch(data.get().toInt(),data.get()==1f,
-                data.get()==1f,data.get().toInt(),data,owners))
+    private val dressing=Dressing(art.catalog){name->art.context.assets.open(name).use{it.readBytes()}}
+    private fun load(index:Int):List<Batch>{
+        val f=floors[index]
+        val owners=f.items.mapIndexed{i,o->i+1 to o}.toMap()
+        return dressing.build(index,f).map{(key,data)->
+            Batch(key.mesh,key.shadow,key.stairs,data.remaining()/20,data,owners)
         }
+    }
+    private fun rebuild(index:Int){
+        pieces.remove(index)?.forEach{it.dispose()}
+        dirty=true
     }
     private fun furnitureChanged(){
         dirty=true
@@ -419,7 +432,7 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         scaleM(mat,0,diameter,span+.12f,diameter)
         draw(ball,rgb)
     }
-    private fun actor(m:Monster,p:Point,y:Float,angle:Float,scale:Float,walking:Boolean,desk:Boolean,state:String="idle",role:Int=-1,breakPose:Break?=null){
+    private fun actor(m:Monster,p:Point,y:Float,angle:Float,scale:Float,walking:Boolean,desk:Boolean,state:String="idle",role:Int=-1,breakPose:Break?=null,fall:FallPose?=null){
         val seed=m.id.hashCode()%83*.37f
         val t=if(reduced)seed else time+seed
         val glider=m.id in gliders
@@ -452,6 +465,10 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         glUniform4f(loc("proportions"),m.base,m.h,m.w,m.cx)
         glUniform1f(loc("blink"),if(live && m.trick=="flash" && abs(time-cue-2.6f)<.17f).05f else if(reduced)1f else (abs((t+60)%4.1f-2f)*11).coerceIn(.055f,1f))
         setIdentityM(mat,0);translateM(mat,0,p.x,base,p.z);rotateM(mat,0,angle*57.29578f,0f,1f,0f)
+        if(fall!=null){
+            rotateM(mat,0,fall.roll*57.29578f,0f,0f,1f)
+            scaleM(mat,0,1f+fall.squash*.62f,1f-fall.squash,1f+fall.squash*.62f)
+        }
         if(breakPose!=null){
             rotateM(mat,0,breakPose[4]*57.29578f,1f,0f,0f)
             rotateM(mat,0,breakPose[5]*57.29578f,0f,0f,1f)
@@ -551,17 +568,10 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         ride?.let{center=it.seat.at}
         ride=null;tracking=false;focusHeight=0f;dirty=true;next=time+10f
     }
-    fun restorePositions(){
-        val room=floors.getOrNull(level)?:return
-        if(ride!=null && !visiting){show("Wait for the elevator to arrive");return}
-        ride=null;outing=null;onStage=emptyMap();ensemble=emptyList()
-        room.items.forEach{it.at=it.origin}
-        furnitureChanged()
-        art.save()
-        floor(level)
-        show("Restored furniture positions")
-    }
     fun floor(index:Int){
+        if(index !in -1..floors.lastIndex)return
+        if(edit)editing(false)
+        falling=null
         stopTracking()
         dragging=null;carried=null
         level=index;zoom=1f;center=Point(6f,0f);outing=null;nextBreak=time+3f
@@ -588,11 +598,11 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         if(floors.any{f->f.seats.any{it.who==id}}){select(id);return}
         val f=floors.getOrNull(level)?:return
         val s=f.seats.firstOrNull{it.who=="" && it!==ride?.dest}?:run{show("Every seat is taken");return}
-        s.who=id;s.state="idle";art.save();select(id)
+        s.who=id;s.state="idle";decorator.invalidate(level);art.save();select(id)
     }
     fun activity(value:String){
         floors.getOrNull(level)?.seats?.firstOrNull{it.who==who}?.let{
-            it.state=value;art.save();show(value.replaceFirstChar{c->c.uppercase()})
+            it.state=value;decorator.invalidate(level);art.save();show(value.replaceFirstChar{c->c.uppercase()})
         }
     }
     fun fixtures(f:Floor,y:Float){
@@ -672,43 +682,175 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         val s=floors[level].seats.filter{it.who!=""}.minByOrNull { it.at.distance(ground(x,y,it.y+.72f)) } ?:return
         if(s.at.distance(ground(x,y,s.y+.72f))<2.2f)select(s.who)
     }
+    private fun original(i:Int):Boolean{
+        val ref=art.originals[i]
+        val room=floors[i]
+        return ref.items.size==room.items.size && ref.seats.size<=room.seats.size &&
+            ref.items.indices.all{k->
+                val a=ref.items[k];val b=room.items[k]
+                a.id==b.id && a.type==b.type && a.at==b.at && a.turn==b.turn
+            }
+    }
+    private fun clearActors(){
+        stopTracking()
+        if(visiting)ride=null
+        onStage=emptyMap();ensemble=emptyList();performer="";outing=null;falling=null
+        carried=null;dragging=null;held=null;next=time+9f;nextBreak=time+4f;nextShow=time+8f
+    }
+    private fun floorShadow(at:Point,y:Float){
+        glEnable(GL_BLEND);glDepthMask(false)
+        setIdentityM(mat,0)
+        translateM(mat,0,at.x,y+.042f,at.z)
+        rotateM(mat,0,-90f,1f,0f,0f)
+        scaleM(mat,0,2.25f,1.81f,1f)
+        draw(shadow,white,4)
+        glDepthMask(true);glDisable(GL_BLEND)
+    }
+    private fun outline(){
+        if(decorator.people){
+            if(carried!=null){
+                for(s in floors[level].seats)if(s.who=="")part(ball,tint(0x94e9bd),s.at.x,s.y+.035f,s.at.z,1.15f,.09f,1.15f)
+            }
+            return
+        }
+        val o=decorator.piece?:return
+        val w=o.w+.13f;val d=o.d+.13f
+        for(i in -1..1 step 2){
+            for(j in 0..1){
+                val pt=if(j==0)o.local(w*.5f*i,0f) else o.local(0f,d*.5f*i)
+                setIdentityM(mat,0);translateM(mat,0,pt.x,.081f,pt.z)
+                rotateM(mat,0,o.angle*57.29578f,0f,1f,0f)
+                if(j==0)scaleM(mat,0,.085f,.083f,d) else scaleM(mat,0,w,.083f,.085f)
+                draw(box,tint(0xffed93))
+            }
+            for(j in -1..1 step 2){
+                val pt=o.local(w*.5f*i,d*.5f*j)
+                part(ball,tint(0x39e3bd),pt.x,.094f,pt.z,.29f,.17f,.29f)
+            }
+        }
+    }
+    fun editing(value:Boolean){
+        if(value && (level !in floors.indices || ride!=null && !visiting)){
+            onEdit(false);show("Wait for the elevator to arrive");return
+        }
+        if(!value)cancelGesture()
+        clearActors()
+        edit=value
+        if(edit)decorator.open(level)
+        onEdit(edit);onSelection(decorator.state());show()
+    }
+    fun targetPeople(value:Boolean){
+        if(!edit)return
+        decorator.people=value;decorator.pick(null)
+        onSelection(decorator.state());show()
+    }
+    fun focusPiece(id:Int){
+        if(!edit)return
+        val item=floors[level].items.find{it.id==id}?:return
+        decorator.pick(item);center=item.at;zoom=max(1.85f,zoom).coerceAtMost(4f)
+        dirty=true;onSelection(decorator.state());show()
+    }
+    fun decorate(action:Decorator.()->Boolean){
+        if(!edit || level<0)return
+        val count=floors[level].items.size
+        val changed=decorator.action()
+        if(changed){
+            val f=floors[level]
+            clearActors()
+            if(f.seats.none{it.who==who})who=f.seats.firstOrNull{it.who!=""}?.who.orEmpty()
+            if(f.items.size>count){
+                onEffect("decor")
+                decorator.piece?.let{center=it.at;zoom=zoom.coerceIn(1.65f,3.8f)}
+            }
+            art.save();rebuild(level);onEffect("wood")
+        }
+        onSelection(decorator.state());show(decorator.message)
+    }
+    fun addPiece(type:String){
+        val at=center
+        decorate{add(type,at)}
+    }
+    fun importRooms(raw:String,done:(String)->Unit){
+        if(ride!=null && !visiting){done("Let the current passenger arrive first.");return}
+        val parsed=runCatching{art.catalog.decode(raw,floors)}.getOrElse{
+            done("This isn’t a valid Monster Office layout. Your rooms are unchanged.");return
+        }
+        clearActors()
+        for(i in floors.indices){floors[i]=parsed[i];rebuild(i);decorator.invalidate(i)}
+        floor(1);art.save();done("Rooms imported. Your game progress is unchanged.")
+    }
     fun begin(x:Float,y:Float){
         if(!edit || level<0)return
-        outing=null;onStage=emptyMap();ensemble=emptyList()
-        if(ride!=null){
-            if(visiting){ride=null;next=time+12f}
-            else {show("Wait for the elevator to arrive");return}
-        }
+        falling=null
         val f=floors[level]
-        carried=f.seats.firstOrNull{ it.who!="" && it.at.distance(ground(x,y,it.y+.7f))<1f }
-        if(carried==null)dragging=f.items.firstOrNull{it.type!="rug" && it.blocks(ground(x,y,1f),.06f)}
-            ?:f.items.firstOrNull{it.blocks(ground(x,y),0f)}
+        originX=x;originY=y
+        originTouch=ground(x,y)
+        if(decorator.people){
+            carried=f.seats.filter{it.who!=""}.minByOrNull{it.at.distance(ground(x,y,it.y+.77f))}
+                ?.takeIf{it.at.distance(ground(x,y,it.y+.77f))<1.32f}
+            carried?.let{who=it.who;decorator.beginDrag();show()}
+        }else{
+            dragging=f.support(art.catalog){ground(x,y,it)}.support
+                ?:f.items.firstOrNull{it.blocks(ground(x,y,.75f),.05f)}
+                ?:f.items.firstOrNull{it.type=="rug" && fitsRug(it,originTouch)}
+            decorator.pick(dragging)
+            dragging?.let{
+                originPoint=it.at
+                decorator.beginDrag()
+            }
+            onSelection(decorator.state());show()
+        }
+    }
+    private fun fitsRug(o:Item,p:Point):Boolean{
+        val x=p.x-o.at.x;val z=p.z-o.at.z
+        return abs(x*cos(o.angle)-z*sin(o.angle))<o.w*.5f && abs(z*cos(o.angle)+x*sin(o.angle))<o.d*.5f
     }
     fun move(x:Float,y:Float,dx:Float,dy:Float,factor:Float){
         if(tracking){
             if(factor!=1f){zoom=(zoom*factor).coerceIn(2f,9f);dirty=true}
             return
         }
+        if(factor!=1f && (dragging!=null || carried!=null))cancelGesture()
         if(dragging!=null){
-            if(floors[level].move(dragging!!,ground(x,y,1f)))furnitureChanged()
-        }else if(carried==null){
-
+            val p=ground(x,y)
+            val at=Point(round((originPoint.x+p.x-originTouch.x)*8)/8,round((originPoint.z+p.z-originTouch.z)*8)/8)
+            if(floors[level].move(dragging!!,at))furnitureChanged()
+        }else if(carried!=null){
+            held=ground(x,y,2.92f)
+        }else{
             val p=ground(width/2f-dx,height/2f-dy,1.8f)
             if(level>=0)center=Point(p.x.coerceIn(-22f,34f),p.z.coerceIn(-15f,15f))
             zoom=(zoom*factor).coerceIn(.75f,10f);dirty=true
         }
     }
+    fun cancelGesture(){
+        if(edit && decorator.cancelDrag())rebuild(level)
+        carried=null;dragging=null;held=null
+        if(edit)onSelection(decorator.state())
+    }
     fun release(x:Float,y:Float){
+        if(!edit || level<0)return
+        var message=""
+        val f=floors[level]
         carried?.let { from->
-            floors[level].seats.minByOrNull{it.at.distance(ground(x,y,it.y))}?.let { to->
-                if(to.at.distance(ground(x,y,to.y))<2.5f){
-                    val id=from.who;from.who=to.who;to.who=id;who=id
-                    val action=from.state;from.state=to.state;to.state=action;show()
-                }
+            val dest=f.seats.minByOrNull{it.at.distance(ground(x,y,it.y+.21f))}
+            if(dest!=null && dest.at.distance(ground(x,y,dest.y+.21f))<1.28f){
+                if(decorator.swap(from,dest))onEffect("drop")
+            }else if(hypot(originX-x,originY-y)>10){
+                val top=f.support(art.catalog){ground(x,y,it)}
+                val spot=f.aisle(top.at,from)
+                if(spot!=null && top.at.distance(spot)<9f){
+                    if(!reduced && !paused)falling=Drop(from.who,time,top,spot)
+                    decorator.drop(from,spot);onEffect("drop")
+                }else message="Drop closer to the room"
             }
         }
-        if(carried!=null || dragging!=null)art.save()
-        carried=null;dragging=null
+        if(decorator.finishDrag()){
+            art.save()
+            if(dragging!=null)onEffect("wood")
+        }
+        carried=null;dragging=null;held=null
+        onSelection(decorator.state());show(message)
     }
     private val colored=mutableMapOf<Int,FloatArray>()
     private fun tint(hex:Int)=colored.getOrPut(hex){
@@ -789,9 +931,10 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
 
     override fun onDrawFrame(gl:GL10?){
         val now=System.nanoTime()
-        if(!paused && (!edit || ride!=null) && (!reduced || ride!=null))time+=min(.06f,(now-last)*1e-9f)
+        if(!paused && (!edit || ride!=null || falling!=null) && (!reduced || ride!=null))time+=min(.06f,(now-last)*1e-9f)
         last=now
         exhibit?.let{drawStudio(it);return}
+        falling?.let{if(reduced || time>=it.start+it.duration)falling=null}
         if(outing?.advance(time)==false){outing=null;nextBreak=time+2.6f}
         if(time>next && ride==null && outing==null && !edit && onStage.isEmpty()){
             next=time+19f
@@ -811,7 +954,7 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
             }else if(elapsed>=it.finish){
                 val id=it.seat.who
                 if(tracking)stopTracking()
-                if(!visiting){it.arrive();art.save();onEffect("elevator")}
+                if(!visiting){it.arrive();decorator.invalidate(it.start,it.end);art.save();onEffect("elevator")}
                 ride=null
                 if(!visiting && id==who){select(id);cue=time;performer=id;nextShow=time+9f;onEffect("lift")}else show()
                 next=time+10f
@@ -881,9 +1024,20 @@ class Stage(val art:Art,val report:(String,Int,String,Boolean)->Unit):GLSurfaceV
         for(i in visible){
             val h=if(stack)i*rise else 0f
             fixtures(floors[i],h)
+            if(edit && !stack)outline()
             for(s in floors[i].seats){
                 val m=art.cast[s.who] ?:continue
                 if(s===ride?.seat)continue
+                val drop=falling
+                val hand=held
+                if(s===carried && hand!=null){
+                    actor(m,hand,h+2.3f,.27f,m.scale,false,false,"waiting");continue
+                }
+                if(drop?.id==m.id){
+                    val pose=drop.at(time)
+                    actor(m,pose.at,h+pose.y,pose.yaw,m.scale,false,false,"idle",fall=pose);continue
+                }
+                if(s.standing)floorShadow(s.at,h)
                 val trip=outing
                 if(s===trip?.seat){renderBreak(trip,m,h);continue}
                 val path=onStage[s]

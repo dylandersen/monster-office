@@ -1,3 +1,5 @@
+import {catalogFiles} from './furniture.mjs';
+import {createHash} from 'node:crypto';
 import {bakeBreaks} from './breaks.mjs';
 import {formation} from '../office/formation.js';
 import {cake} from '../office/theater.js';
@@ -25,7 +27,7 @@ rmSync(out,{recursive:true,force:true});
 mkdirSync(out,{recursive:true});
 writeFileSync(out+'acting.glsl',acting);
 const write=(name,data)=>writeFileSync(out+name,JSON.stringify(data));
-const geo=new Map(), meshes=[];
+const geo=new WeakMap(), meshes=[], uniqueGeometry=new Map();
 function geometry(g) {
   if(geo.has(g))return geo.get(g);
   const {position:p,normal:n,pigment:c}=g.attributes;
@@ -33,7 +35,15 @@ function geometry(g) {
   for(let i=0;i<p.count;i++)vertices.set([p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i),
     c?.getX(i)??g.attributes.color?.getX(i)??1,c?.getY(i)??g.attributes.color?.getY(i)??1,c?.getZ(i)??g.attributes.color?.getZ(i)??1,c?.getW(i)??0],i*10);
   const indices=g.index?Uint32Array.from(g.index.array):Uint32Array.from({length:p.count},(_,i)=>i);
-  writeFileSync(out+meshes.length+".mesh",Buffer.concat([Buffer.from(vertices.buffer),Buffer.from(indices.buffer)]));
+  const bytes=Buffer.concat([Buffer.from(vertices.buffer),Buffer.from(indices.buffer)]);
+  const key=vertices.byteLength+'-'+createHash('sha256').update(bytes).digest('hex');
+  if(uniqueGeometry.has(key)){
+    const id=uniqueGeometry.get(key);
+    geo.set(g,id);
+    return id;
+  }
+  uniqueGeometry.set(key,meshes.length);
+  writeFileSync(out+meshes.length+".mesh",bytes);
   const id=meshes.push([vertices.byteLength,indices.length])-1;
   geo.set(g,id);
   return id;
@@ -104,9 +114,10 @@ for(const {id,name,description,colors,face,trick,family} of monsterList) {
   fitActor(small,id);
   cast.push({id,name,description,trick,family,compact:geometry(small.body.geometry),mesh:geometry(g),scale:a.scale,base:b.min.y,h:s.y,w:s.x/2,eye:(95.3-face[1])*.02,cx:(face[0]-50)*.02,rgb:new Color(colors[1]).toArray()});
 }
+catalogFiles(out,geometry);
 const floors=levels.map((name,index)=>{
   const room=floorRoom(index), scene=new Scene(), groups=new Map();
-  furnish(scene,room.items,true,index,index<levels.length-1);
+  furnish(scene,[],true,index,index<levels.length-1);
   const matrix=new Matrix4(),color=new Color();
   scene.traverse(m=>{
     if(!m.isInstancedMesh)return;

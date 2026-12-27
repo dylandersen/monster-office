@@ -40,7 +40,11 @@ class Break(val level:Int,val seat:Seat,val start:Float,val duration:Float,bytes
 
 fun Art.breakFor(level:Int,time:Float,excluded:Set<String>):Break?{
     val f=floors[level]
-    val moved=f.items.filter{it.origin!=it.at}
+    if(level>=5)return null
+    val original=originals[level]
+    if(original.items.size!=f.items.size || original.seats.size>f.seats.size)return null
+    if(original.items.indices.any{i->f.items[i].type!=original.items[i].type || f.items[i].id!=original.items[i].id})return null
+    val moved=f.items.filterIndexed{i,item->item.at!=original.items[i].at || item.turn!=original.items[i].turn}
     val entries=json("breaks-$level.json").getJSONArray("entries")
     if(entries.length()==0)return null
     val first=(0 until entries.length()).random()

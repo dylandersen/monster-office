@@ -34,7 +34,6 @@ fun OfficePanel(d:Desk,full:Boolean){
     }
     var send by remember{mutableStateOf(false)}
     var choose by remember{mutableStateOf(false)}
-    var restore by remember{mutableStateOf(false)}
     Column(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         if(full){
             Text("Office",style=Head,color=Ink)
@@ -44,16 +43,7 @@ fun OfficePanel(d:Desk,full:Boolean){
             }
         }
         if(d.editing){
-            Row(verticalAlignment=Alignment.CenterVertically){
-                Text("Arrange the room",style=Subhead,modifier=Modifier.weight(1f))
-                TextButton(onClick={d.edit(false)}){Text("Done")}
-            }
-            Text("Drag furniture or move a monster to another seat. Pinch to zoom.",style=Caption,color=Muted)
-            FoldButton("Restore furniture",mark=Mark.RESET,background=Rose,small=true){restore=true}
-            if(restore)AlertDialog(onDismissRequest={restore=false},title={Text("Restore positions?")},
-                text={Text("Return the pieces on this floor to their starting positions. Everyone keeps their seat.")},
-                confirmButton={TextButton(onClick={restore=false;d.command{restorePositions()}}){Text("Restore")}},
-                dismissButton={TextButton(onClick={restore=false}){Text("Cancel")}})
+            EditTools(d,full)
         }else if(d.tracking){
             Text(d.note,style=Subhead,color=Ink)
             Text("Pinch to zoom. Tap the scene to stop following.",style=Caption,color=Muted)
@@ -143,6 +133,7 @@ fun SettingsPage(d:Desk){
             }
             SettingRow("Touch feedback","A small tap on each puzzle move.",haptics){haptics=it;d.prefs.edit().putBoolean("haptics",it).apply()}
         }
+        Transfer(d)
         Paper{
             Text("How to play",style=Subhead)
             Text("Open your mail to help a friend. Choose two teammates, play a puzzle and collect buttons. Upgrade a station with materials from its jobs. Three stars reward careful play.",style=Reading)

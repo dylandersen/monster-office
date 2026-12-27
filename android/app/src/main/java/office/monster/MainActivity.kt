@@ -1,6 +1,10 @@
 package office.monster
 
 import android.animation.ValueAnimator
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.*
+import android.view.ViewConfiguration
 import android.view.KeyEvent
 import androidx.core.graphics.createBitmap
 import android.graphics.Bitmap
@@ -32,6 +36,47 @@ class MainActivity:ComponentActivity() {
     private lateinit var view:OfficeSurface
     private lateinit var stage:Stage
     private lateinit var desk:Desk
+    private val saveFile=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        if(uri!=null && ::desk.isInitialized){
+            val simple=getSharedPreferences("exports",MODE_PRIVATE).getBoolean("simple",false)
+            play{
+                val json=art.catalog.encode(floors,simple)
+                runOnUiThread{
+                    lifecycleScope.launch{
+                        val ok=withContext(Dispatchers.IO){
+                            runCatching{
+                                checkNotNull(contentResolver.openOutputStream(uri,"wt")).bufferedWriter().use{it.write(json)}
+                            }.isSuccess
+                        }
+                        desk.toast=if(ok)"Room layout saved." else "Unable to write this file."
+                    }
+                }
+            }
+        }
+    }
+    private val loadFile=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null && ::desk.isInitialized){
+            lifecycleScope.launch{
+                val raw=withContext(Dispatchers.IO){
+                    runCatching{
+                        checkNotNull(contentResolver.openInputStream(uri)).bufferedReader().use{input->
+                            val value=StringBuilder()
+                            val part=CharArray(4096)
+                            while(true){
+                                val n=input.read(part)
+                                if(n<0)break
+                                value.append(part,0,n)
+                                require(value.length<=MAX_ROOM_BYTES)
+                            }
+                            value.toString()
+                        }
+                    }.getOrNull()
+                }
+                if(raw==null)desk.toast="Couldn’t read this layout. Your rooms are unchanged."
+                else play{importRooms(raw){message->runOnUiThread{desk.toast=message}}}
+            }
+        }
+    }
     private val tones=lazy{ToneGenerator(AudioManager.STREAM_MUSIC,22)}
     private fun sound(event:String){
         if(desk.sound && desk.active)tones.value.startTone(if(event=="lift")ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_ACK,95)
@@ -68,6 +113,12 @@ class MainActivity:ComponentActivity() {
     private fun play(f:Stage.()->Unit){view.queueEvent{stage.f()};view.requestRender()}
     override fun onKeyDown(keyCode:Int,event:KeyEvent):Boolean{
         if(!::desk.isInitialized || !desk.scene)return super.onKeyDown(keyCode,event)
+        if(desk.editing && event.isCtrlPressed && keyCode==KeyEvent.KEYCODE_Z){
+            val forward=event.isShiftPressed
+            desk.arrange{undo(forward)}
+            return true
+        }
+        if(desk.editing && keyCode==KeyEvent.KEYCODE_R){desk.arrange{change(turn=1)};return true}
         if(event.hasNoModifiers() && keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_0+desk.art.floors.size){
             desk.changeFloor(keyCode-KeyEvent.KEYCODE_0-1)
             return true
@@ -87,6 +138,13 @@ class MainActivity:ComponentActivity() {
         desk=Desk(art,::play,::photo,::sound)
         stage=Stage(art){who,index,message,follow->runOnUiThread{desk.report(who,index,message,follow)}}
         stage.who=desk.selected
+        stage.onEdit={value->runOnUiThread{desk.syncEdit(value)}}
+        stage.onSelection={selection->runOnUiThread{desk.selection=selection}}
+        desk.export={web->
+            getSharedPreferences("exports",MODE_PRIVATE).edit().putBoolean("simple",web).apply()
+            saveFile.launch(if(web)"monster-office-layout.json" else "lantern-campus.json")
+        }
+        desk.importRooms={loadFile.launch(arrayOf("application/json","text/plain","application/octet-stream"))}
         stage.onEffect={event->runOnUiThread{
             when {
                 event.startsWith("show-") || event in setOf("elevator","tram","decor")->desk.mark(event)
@@ -103,6 +161,7 @@ class MainActivity:ComponentActivity() {
             setRenderer(stage)
             contentDescription="Office. Tap a monster to follow. Drag to pan and pinch to zoom."
         }
+        val slop=ViewConfiguration.get(this).scaledTouchSlop.toFloat()
         var x=0f;var y=0f;var delta=0f
         val detector=ScaleGestureDetector(this,object:ScaleGestureDetector.SimpleOnScaleGestureListener(){
             override fun onScale(d:ScaleGestureDetector):Boolean {
@@ -134,12 +193,13 @@ class MainActivity:ComponentActivity() {
                 MotionEvent.ACTION_DOWN->{delta=0f;play{begin(a,b)}}
                 MotionEvent.ACTION_MOVE->{
                     delta+=hypot(dx,dy)
-                    if(!detector.isInProgress && delta>8)play{move(a,b,dx,dy,1f)}
+                    if(!detector.isInProgress && e.pointerCount==1 && delta>slop)play{move(a,b,dx,dy,1f)}
                 }
-                MotionEvent.ACTION_POINTER_DOWN->delta=100f
+                MotionEvent.ACTION_POINTER_DOWN->{delta=1000f;play{cancelGesture()}}
                 MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{
-                    val tap=delta<10 && !desk.editing && e.actionMasked==MotionEvent.ACTION_UP
-                    play{release(a,b)}
+                    val cancelled=e.actionMasked==MotionEvent.ACTION_CANCEL
+                    val tap=delta<=slop && !desk.editing && !cancelled
+                    play{if(cancelled)cancelGesture() else release(a,b)}
                     if(tap){tapPoint=Point(a,b);view.performClick()}
                 }
             }
