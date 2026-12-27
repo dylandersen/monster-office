@@ -2,13 +2,18 @@
 
 Called by quay.py in background Blender. The entire planting plan reuses a small
 set of closed clay profiles, including the leaves, so a grove can be instanced
-in batches instead of allocating a mesh for every tree.
+in batches instead of allocating a mesh for every tree. The same part transforms
+drive both the campus meshes in quay.json and the six close-up foliage profiles
+in grove-closeup.json.
 """
+import json
 from math import asin, atan2, cos, pi, sin, tau
 
 import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+
+from atelier import ROOT
 
 
 def _profiles(k):
@@ -17,50 +22,101 @@ def _profiles(k):
     Author directly in the game's Y-up coordinates. The optional section
     function can bend the centre line or flute the outside at each height.
     """
-    surfaces = {}
+    surfaces, closeup = {}, {}
 
-    def shape(name, sides, profile, section=None):
+    def sweep(sides, profile, section):
         vertices, faces = [], []
-        for j, (y, r) in enumerate(profile):
-            for i in range(sides):
-                a = tau*i/sides
+        previous = None
+        for y, r in profile:
+            # Concentrate vertices around the broadest part of the crown.
+            count = sides(r) if callable(sides) else sides
+            ring = []
+            for i in range(count if r else 1):
+                a = tau*i/count
                 x, z = r*cos(a), -r*sin(a)
-                point = section(x, y, z, a) if section else (x, y, z)
-                vertices.append(point)
-                if j:
-                    u = (j-1)*sides+i
-                    v = (j-1)*sides+(i+1)%sides
-                    faces.append((u, v, v+sides, u+sides))
-        faces.append(tuple(reversed(range(sides))))
-        faces.append(tuple(range(len(vertices)-sides, len(vertices))))
+                ring.append(len(vertices))
+                vertices.append(section(x,y,z,a) if section else (x,y,z))
+            if previous is None:
+                first = ring
+            else:
+                # Walk the two rings in angular order. When both advance
+                # together this creates a quad. A pole is a stationary ring.
+                m, n = len(previous), len(ring)
+                i, j = int(m==1), int(n==1)
+                while i<m or j<n:
+                    a, b = previous[i%m], ring[j%n]
+                    lower, upper = (2*i+1)*n, (2*j+1)*m
+                    face = [a]
+                    if lower <= upper:
+                        i += 1
+                        face.append(previous[i%m])
+                    if upper <= lower:
+                        j += 1
+                        face.append(ring[j%n])
+                    faces.append((*face,b))
+            previous = ring
+        if len(first)>1:
+            faces.append(tuple(reversed(first)))
+        if len(ring)>1:
+            faces.append(tuple(ring))
+        return vertices, faces
+
+    def shape(name, sides, profile, section=None, detail=None):
         key = 'grove-'+name
         mesh = bpy.data.meshes.new(key)
+        ob = bpy.data.objects.new(key, mesh)
+        vertices, faces = sweep(sides, profile, section)
         mesh.from_pydata([(x,-z,y) for x,y,z in vertices], [], faces)
-        k._put(key, bpy.data.objects.new(key, mesh))
+        k._put(key, ob)
         # The flower and fruit stems must touch the actual lobes, even after
         # the same crown has been stretched into a low, windswept pine.
         if name in ('cloud', 'spire'):
             surfaces[name] = BVHTree.FromPolygons(vertices, faces)
+        if detail:
+            # Keep the campus silhouette in quay.json. The same instances
+            # use the denser sweep in the .blend and the close camera.
+            k.distance[key] = k.meshes[key]
+            mesh.clear_geometry()
+            vertices, faces = sweep(*detail, section)
+            mesh.from_pydata([(x,-z,y) for x,y,z in vertices], [], faces)
+            k._put(key, ob)
+            closeup[key] = k.meshes[key]
+
+    def sphere(segments, height=.5):
+        return [(-height,0)] + [(-height*cos(i*pi/segments),.5*sin(i*pi/segments))
+                                 for i in range(1,segments)] + [(height,0)]
+
+    def arc(a, b, c, d, steps):
+        # Omit the endpoint so consecutive cubic arcs share one ring.
+        knots = []
+        for i in range(steps):
+            t = i/steps
+            s = 1-t
+            knots.append(tuple(s**3*u+3*s*s*t*v+3*s*t*t*w+t**3*x
+                               for u,v,w,x in zip(a,b,c,d)))
+        return knots
 
     def cloud(x, y, z, a):
-        f = 1 + .053*sin(5*a+3*y) + .033*cos(3*a-1.7*y)
+        f = 1 + (.034*sin(5*a+3*y) + .032*cos(3*a-1.7*y))*(1-3*y*y)
         return x*f+.074*y, y+.087*(x*x+z*z)*sin(4*a)+.068*x, z*f
 
     def spire(x, y, z, a):
-        f = 1 + .063*sin(4*a+3*y)
+        f = 1 + .054*sin(4*a+3*y)*(1-2.6*y*y)
         return x*f+.39*y*abs(y), y+.086*x, z*f
 
-    def blossom(x, y, z, a):
-        # Five pinched lobes and a slight upward curl on the outer edge.
-        f = 1-.174*cos(5*a)
-        return f*x, y+.35*(x*x+z*z), f*z
+    def petals(x, y, z, a):
+        # Scallop each petal in plan and press a valley between its neighbours.
+        valley = (.5+.5*cos(5*a))**2
+        f = 1.156-.447*valley
+        return f*x, y+(x*x+z*z)*(.53-.846*valley), f*z
 
     def frond(x, y, z, a):
         # An arch with a folded centre and incised leaf margins. Rotate its
         # long (+Y) axis out from the stem like the ribs of an umbrella.
         t = y+.5
-        notch = .721 if .31<t<.94 and cos(t*16*pi)<-.84 else 1
-        return x*notch+.111*sin(pi*t), y, z*.136+1.841*t*t-1.474*t+.214*abs(x)
+        if .25<t<.875:
+            x *= 1-.284*cos(a)**2*(.5-.5*cos(t*16*pi))**1.67
+        return x+.111*sin(pi*t), y, z*.136+1.841*t*t-1.474*t+.24*abs(x)+.079*x*sin(tau*t)
 
     def flare(x, y, z, a):
         # One flared base keeps the foot flush to a shared paving level.
@@ -72,15 +128,38 @@ def _profiles(k):
                        (-.132,.29),(.117,.25),(.354,.227),(.492,.18),(.5,.153)],flare)
     shape('bough', 8, [(-.5,.35),(-.425,.451),(.08,.385),(.45,.293),(.5,.247)],
           lambda x,y,z,a: (x+.131*cos(pi*y),y,z))
-    shape('cloud', 18, [(-.48,.126),(-.368,.352),(-.152,.477),
-                        (.106,.504),(.315,.386),(.453,.22),(.5,.074)], cloud)
-    shape('spire', 14, [(-.5,.181),(-.443,.385),(-.302,.50),(-.099,.482),
-                        (.11,.384),(.302,.256),(.431,.145),(.49,.054)], spire)
+    shape('cloud', lambda r: max(7,round(42*r)), sphere(9), cloud,
+          (lambda r: max(10,round(86*r)),sphere(19)))
+
+    def taper(lo,hi):
+        # Tangent arcs run from the low shoulder to the soft tip of a cypress.
+        return (arc((-.519,0),(-.519,.341),(-.467,.518),(-.222,.503),lo)
+                + arc((-.222,.503),(.023,.488),(.501,.186),(.501,0),hi) + [(.501,0)])
+
+    shape('spire', lambda r:max(6,round(34*r)), taper(4,6), spire,
+          (lambda r:max(10,round(70*r)),taper(7,12)))
+
+    def blade(x,y,z,a):
+        return x+.103*y, y, z+.89*y*y+.38*abs(x)
+
     shape('leaf', 7, [(-.5,.102),(-.264,.398),(.061,.5),(.33,.391),(.491,.151)],
-          lambda x,y,z,a: (x+.103*y, y, z+.89*y*y+.38*abs(x)))
-    shape('blossom', 20, [(-.43,.255),(-.005,.432),(.33,.275)], blossom)
-    shape('bud', 10, [(-.482,.131),(-.283,.411),(0,.5),(.283,.411),(.482,.131)])
-    shape('frond', 8, [(i/16-.5,.045+.444*sin(pi*i/16)**.71) for i in range(17)],frond)
+          blade, (12,sphere(8)))
+    shape('blossom', 20, [(-.45,0),(-.042,.437),(.31,.318),(.266,0)], petals,
+          (lambda r: max(30,10*round(11*r)),
+           [(-.45,0),(-.356,.236),(-.204,.381),(-.032,.431),
+            (.176,.398),(.296,.319),(.332,.188),(.249,0)]))
+    shape('bud', 9, sphere(5,.49), detail=(16,sphere(9)))
+
+    def rib(n):
+        return [(i/n-.5,.028+.465*sin(pi*i/n)**.79) for i in range(n)]+[(.5,0)]
+
+    shape('frond', 8, rib(16), frond, (12,rib(48)))
+
+    # Grove profiles live beside the shared primitive library. Other kit
+    # exports can regenerate closeup.json without losing these shapes.
+    path = ROOT/'art'/'grove-closeup.json'
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(closeup,separators=(',',':'))+'\n')
     return surfaces
 
 
@@ -103,22 +182,28 @@ def grow(k):
         part('bole', color, 0,h*.5,0, width,h,width, ry=atan2(-z,x))
 
     def crown(c, x, y, z, w, h, d, shape='cloud'):
-        part(shape, c, x,y,z, w,h,d)
-        return shape, Vector((x,y,z)), Vector((w,h,d))
+        # Turn adjacent lobes slightly so their flutes and highlights vary.
+        turn = .337*sin(2.61*x - 1.95*z)
+        part(shape, c, x,y,z, w,h,d, ry=turn)
+        return shape, Vector((x,y,z)), Vector((w,h,d)), turn
 
     def surface(cluster, azimuth, elevation):
-        shape, center, size = cluster
+        shape, center, size, turn = cluster
+        azimuth -= turn
         direction = Vector((sin(azimuth)*cos(elevation),sin(elevation),cos(azimuth)*cos(elevation)))
         point, face, _, _ = surfaces[shape].ray_cast(Vector((0,0,0)), direction)
         # Aim the ornament outwards even on a narrow, highly scaled crown.
         normal = Vector([a/b for a,b in zip(face,size)]).normalized()
-        return center+Vector([a*b for a,b in zip(point,size)]), direction.lerp(normal,.71).normalized()
+        spin = Matrix.Rotation(turn,3,'Y')
+        offset = Vector([a*b for a,b in zip(point,size)])
+        return center+spin@offset, spin@direction.lerp(normal,.71).normalized()
 
     def flower(cluster, a, elevation, width, petals, eye):
         p, n = surface(cluster, a, elevation)
-        pitch, roll = atan2(n.z,n.y), asin(-n.x)
-        part('blossom', petals, *(p+n*width*.036), width, width*.33, width, rx=pitch, rz=roll)
-        part('bud', eye, *(p+n*width*.165), width*.31, width*.18, width*.31, rx=pitch, rz=roll)
+        frame = n.to_track_quat('Y','Z').to_matrix() @ Matrix.Rotation(1.22*a,3,'Y')
+        rx,ry,rz = frame.to_euler('ZYX')
+        part('blossom', petals, *(p+n*width*.041), width, width*.33, width, rx=rx, ry=ry, rz=rz)
+        part('bud', eye, *(p+n*width*.168), width*.31, width*.19, width*.31, rx=rx, ry=ry, rz=rz)
 
     def tuft(cluster, a, elevation, length, colors, spread=.79, breadth=.58):
         p, n = surface(cluster, a, elevation)
@@ -159,10 +244,14 @@ def grow(k):
         crown(0xff929a,-1.194,6.089,-.092, 3.618,2.888,3.724),
         crown(0xff9ea8,1.007,6.722,.031, 3.813,2.632,3.47),
     ]
-    for i, angle, elevation, scale in [(0,-2.55,.22,.62),(1,3,.26,.79),(2,-.47,.2,.64),
-                                        (3,.58,.082,.79),(4,.03,.14,.76),(5,-.67,.59,.74),
-                                        (6,.165,.682,.82),(6,1.391,.49,.546)]:
-        flower(boughs[i],angle,elevation,scale,0xffdfbd,0xffa546)
+    # Pair a few small buds with the open flowers, including the sunny
+    # upper branches seen from the floor camera.
+    for i, angle, elevation, scale in [(0,-2.55,.22,.62),(1,2.87,.51,.79),(2,-.47,.2,.68),
+                                        (3,.55,.151,.85),(4,.03,.14,.76),(5,-.67,.59,.79),
+                                        (6,.165,.682,.89),(6,1.194,.422,.604),
+                                        (3,1.391,.207,.59),(5,-.304,.936,.478),(6,2.389,.692,.714)]:
+        tint = 0xffeee2 if scale>.71 else 0xffd2bd
+        flower(boughs[i],angle,elevation,scale,tint,0xff9d37)
     for i,a in [(2,-1.01),(3,.06),(4,.701),(5,-2.26)]:
         tuft(boughs[i],a,.276 if i<5 else .49,.681,(0xffad91,0xffc8a6))
 
@@ -297,7 +386,7 @@ def grow(k):
 
     # Blue flowers along the water, golden ones at the studio steps.
     k.start('hydrangea')
-    low = crown(0x22685d,-.408,.55,-.053,1.547,1.123,1.429)
+    low = crown(0x22685d,-.408,.5615,-.053,1.547,1.123,1.429)
     high = crown(0x41966d,.367,.702,.012,1.579,1.393,1.583)
     for cluster,a,e,w,c in [(low,-.311,.338,.54,0x9c9ff3),
                             (high,.564,.163,.492,0x867ae9),(high,.257,1.151,.451,0xabc7ff)]:
@@ -305,8 +394,8 @@ def grow(k):
     tuft(low,-.84,.486,.394,(0x41966d,0xb3d96a))
 
     k.start('sunbush')
-    tall = crown(0x84b943,-.361,.696,.071,1.619,1.423,1.522)
-    short = crown(0x43854a,.495,.485,-.06,1.342,.975,1.426)
+    tall = crown(0x84b943,-.361,.7115,.071,1.619,1.423,1.522)
+    short = crown(0x43854a,.495,.4875,-.06,1.342,.975,1.426)
     for cluster,a,e,w,c in [(tall,-.453,.465,.612,0xffc646),
                             (tall,.476,.722,.413,0xffe37b),(short,.137,.391,.566,0xff8d3b)]:
         flower(cluster,a,e,w,c,0xc95824)

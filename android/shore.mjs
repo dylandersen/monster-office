@@ -253,17 +253,20 @@ export function bakeShore(out,kit,shadow){
       ['cypress',-32.2,-12.2,1.26,.2],['cloudpine',-32.9,-3.7,.81,.39],
       ['citrus',-33.1,4.12,.87,-.82],['palm',-33.41,14.31,1.051,.126],
       ['cherry',39.49,-13.7,1.188,-.44],['cypress',37.24,-5.2,.922,-.27],
-      ['palm',39.316,3.41,1.171,-1.51],['citrus',38.799,11.17,.779,.45],
+      ['palm',38.39,3.41,1.041,-1.51],['citrus',38.799,11.17,.779,.45],
     ]:[
       ['cypress',-28.42,-13.516,1.097,.25],['cherry',-30.391,-5.634,1.109,-.285],
       ['ginkgo',-26.794,2.619,.819,.622],['citrus',-31.51,8.817,.949,-.05],
-      ['cloudpine',41.8,-10.11,1.132,.421],['cypress',42.36,-1.26,1.053,1.392],
+      ['cloudpine',42.43,-10.11,1.01,.18],['cypress',42.36,-1.26,1.053,1.392],
       ['ginkgo',41.97,6.385,.874,-.215],['cherry',42.298,15.277,.89,.03],
     ];
     for(const placement of garden)plant(...placement);
     const flowers=port?'hydrangea':'sunbush';
     for(const [x,z,s] of port?[[-34.6,8,.88],[-32.7,9.16,1.07],[37.79,6.83,.846]]:
-      [[40.84,10.12,1.087],[42.91,10.5,.896],[-28.29,6.16,1.164]])mount(flowers,x,grass,z,s,.247*x);
+      [[40.84,10.12,1.087],[42.91,10.5,.896],[-28.29,6.16,1.164]]){
+      mount(flowers,x,grass,z,s,.247*x);
+      spot(x,grass+.023,z,3.541*s,2.843*s);
+    }
 
     // Segmented paving leaves the door steps, wheels and painted crossings
     // at fixed heights even where the road spans the two separate batches.
@@ -332,6 +335,7 @@ export function bakeShore(out,kit,shadow){
       spot(center-18.815,pavement+.045,19.943,7.54,3.842);
       mount('bench',center-18.815,pavement,19.943,1,.169);
       mount('sunbush',center-22.865,pavement,19.916);
+      spot(center-22.865,pavement+.033,19.916,3.621,2.786);
     }
     // The studio jetty is a commuter stop. The club has a wider lookout
     // at the end of its boardwalk, with a telescope and a tied dinghy.
@@ -407,8 +411,9 @@ export function bakeShore(out,kit,shadow){
       // A separate path runs from the shop threshold to the patterned curb.
       const border=port?0xe4bb93:0xecc9a4;
       const depth=21.137-z-7;
-      slab(border,x,plaza+.017,21.137-depth*.5,4.406,.05,depth);
-      for(let j=0;j<3;j++)draw('batten',tooth,x,plaza+.052,20.64-j*(depth-1)*.5,4.113,.029,.144);
+      const gate=x+({surf:-1.78,inn:-2.072,records:-3.479}[id]??0);
+      slab(border,gate,plaza+.017,21.137-depth*.5,4.406,.05,depth);
+      for(let j=0;j<3;j++)draw('batten',tooth,gate,plaza+.052,20.64-j*(depth-1)*.5,4.113,.029,.144);
     }
     function planter(x,z,y,scale=1){
       spot(x,y+.037,z,6.145*scale,3.49*scale);
@@ -425,18 +430,23 @@ export function bakeShore(out,kit,shadow){
       mount(id,x,y+.563*r,z,h/8,x*.41);
     }
     if(port){
-      pot('palm',52.6,15.721,6.882);
-      pot('citrus',76.60,16.673,5.45);
-      planter(69.22,14.224,plaza,.842);
-      mount('bench',65.89,plaza,18.351,1,.145);
-      mount('quaylight',43.14,plaza,18.286,.89);
+      pot('palm',55.11,15.574,6.321);
+      pot('citrus',79.39,17.368,4.761);
+      planter(68.113,12.08,plaza,.663);
+      spot(65.771,plaza+.047,18.429,6.744,3.067);
+      spot(41.212,plaza+.043,19.786,3.47,3.125);
+      spot(89.877,plaza+.043,19.633,3.47,3.125);
+      mount('bench',65.771,plaza,18.429,.88,.128);
+      mount('quaylight',41.212,plaza,19.786,.87);
       mount('quaylight',89.877,plaza,19.633,.861);
     }else{
-      pot('cherry',-49.12,16.913,6.184);
-      pot('ginkgo',-72.7,17.863,5.4);
-      planter(-60.142,14.717,plaza,.765);
-      mount('boulevard',-38.456,plaza,18.243,.818);
-      mount('boulevard',-84.967,plaza,17.15,.767);
+      pot('cherry',-48.33,17.663,5.84);
+      pot('ginkgo',-73.38,17.863,5.4);
+      planter(-62.86,12.911,plaza,.636);
+      spot(-36.61,plaza+.043,18.243,3.47,3.125);
+      spot(-85.419,plaza+.043,17.15,3.47,3.125);
+      mount('boulevard',-36.61,plaza,18.243,.758);
+      mount('boulevard',-85.419,plaza,17.15,.762);
       // Brass queue ropes and stars in the pavement outside the cinema.
       for(const s of [-1,1]){
         for(let i=0;i<3;i++){
@@ -450,7 +460,11 @@ export function bakeShore(out,kit,shadow){
       }
       for(let j=-2;j<=2;j++){
         const x=-67.8+j*1.726;
-        for(const a of [0,PI/2])slab(brass,x,plaza+.072,19.713,1.264,.025,.329,0,a+PI/4);
+        draw('stud',red,x,plaza+.052,19.713,1.593,.106,1.593);
+        for(let i=0;i<5;i++){
+          const a=i*.4*PI;
+          draw('pediment',cream,x+.289*sin(a),plaza+.111,19.713-.289*cos(a),.571,.758,.048,-PI/2,0,-a);
+        }
       }
     }
     room.write();

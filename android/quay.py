@@ -11,6 +11,7 @@ from math import sin, cos
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atelier import Kit, PI, TAU, HALF, bpy, bmesh
 
+import puddlebus
 from grove import grow
 from promenade import promenade
 from shopfronts import shops
@@ -358,6 +359,8 @@ for s in sides:
     for d in sides:
         for j in range(4):
             part('stud',gold,d*(3.412+1.811*j),2.039-.06*j*j,s*.68,.267,.157,.267,rx=HALF)
+
+puddlebus.build(k)
 
 k.save()
 k.proofs()
